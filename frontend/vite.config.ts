@@ -25,6 +25,10 @@ export default defineConfig({
     strictPort: true,
     historyApiFallback: true,
     cors: true,
+    hmr: {
+      port: 5173,
+      host: 'localhost',
+    },
     proxy: {
       '/api': {
         target: 'http://localhost:8888',

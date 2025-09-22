@@ -22,18 +22,25 @@ class RAGPerformanceConfig(BaseModel):
     # 响应类型配置
     RESPONSE_TYPE_CONFIGS: Dict[str, Dict[str, Any]] = Field(
         default={
+            "ultra_fast": {
+                "max_docs": 1,
+                "similarity_threshold": 0.9,
+                "max_tokens": 32,  # 极少的token
+                "timeout": 2,  # 极短超时
+                "description": "超快速回答，适合简单问题"
+            },
             "quick": {
                 "max_docs": 1,
                 "similarity_threshold": 0.8,
-                "max_tokens": 128,
-                "timeout": 5,
+                "max_tokens": 64,  # 进一步减少token
+                "timeout": 3,  # 更短的超时时间
                 "description": "快速回答，适合简单问题"
             },
             "standard": {
-                "max_docs": 3,
+                "max_docs": 2,  # 减少文档数量
                 "similarity_threshold": 0.7,
                 "max_tokens": 256,
-                "timeout": 10,
+                "timeout": 5,  # 减少超时时间
                 "description": "标准回答，适合一般问题"
             },
             "detailed": {

@@ -26,6 +26,8 @@ import {
   Dashboard as DashboardIcon,
   Assignment as AuditIcon,
   Assessment as AssessmentIcon,
+  Monitor as MonitorIcon,
+  Settings as SettingsIcon,
 } from '@mui/icons-material';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -179,6 +181,18 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
       text: '审计日志', 
       icon: <AuditIcon />, 
       path: '/audit-logs',
+      color: gradients.primary.main,
+    },
+    { 
+      text: '合规监控', 
+      icon: <MonitorIcon />, 
+      path: '/compliance-monitoring',
+      color: gradients.primary.main,
+    },
+    { 
+      text: '设置', 
+      icon: <SettingsIcon />, 
+      path: '/settings',
       color: gradients.primary.main,
     },
   ];

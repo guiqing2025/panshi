@@ -62,6 +62,10 @@ async def get_documents(
     try:
         from app.services.document_service import document_service
         
+        # 确保文档服务已初始化
+        if not document_service._initialized:
+            await document_service.initialize()
+        
         documents = await document_service.get_user_documents(
             user_id=current_user["id"],
             folder_id=folder_id,
@@ -71,20 +75,25 @@ async def get_documents(
             limit=limit
         )
         
-        return [
-            Document(
-                id=str(doc.id),
-                name=doc.filename,
-                type=doc.file_type.value,
-                size=doc.file_size,
-                status=doc.status.value,
-                metadata=doc.metadata or {},
-                created_at=doc.created_at,
-                updated_at=doc.updated_at,
-                tags=doc.tags or []
-            )
-            for doc in documents
-        ]
+        # 只返回文档服务中实际存在的文档
+        valid_documents = []
+        for doc in documents:
+            if doc.id in document_service.documents:
+                valid_documents.append(Document(
+                    id=str(doc.id),
+                    name=doc.filename,
+                    type=doc.file_type.value,
+                    size=doc.file_size,
+                    status=doc.status.value,
+                    metadata=doc.metadata or {},
+                    created_at=doc.created_at,
+                    updated_at=doc.updated_at,
+                    tags=doc.tags or []
+                ))
+            else:
+                logger.warning(f"Document {doc.id} returned by get_user_documents but not found in document service")
+        
+        return valid_documents
         
     except Exception as e:
         logger.error(f"Get documents error: {str(e)}", exc_info=True)
@@ -379,15 +388,33 @@ async def delete_document(
         from app.services.document_service import document_service
         from uuid import UUID
         
+        # 首先检查文档是否存在于文档服务中
+        doc_uuid = UUID(document_id)
+        if doc_uuid not in document_service.documents:
+            logger.warning(f"Document {document_id} not found in document service")
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Document {document_id} not found"
+            )
+        
+        # 检查文档是否属于当前用户
+        doc = document_service.documents[doc_uuid]
+        if doc.user_id != current_user["id"]:
+            logger.warning(f"Document {document_id} belongs to user {doc.user_id}, not {current_user['id']}")
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Document not found"
+            )
+        
         success = await document_service.delete_document(
             user_id=current_user["id"],
-            document_id=UUID(document_id)
+            document_id=doc_uuid
         )
         
         if not success:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Document not found"
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Failed to delete document"
             )
         
         return {"message": "Document deleted successfully"}

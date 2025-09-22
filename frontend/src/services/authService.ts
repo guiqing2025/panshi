@@ -21,7 +21,7 @@ interface User {
 }
 
 class AuthService {
-  private readonly TOKEN_KEY = 'access_token';
+  private readonly TOKEN_KEY = 'auth_token';
   private readonly REFRESH_TOKEN_KEY = 'refresh_token';
   private readonly USER_KEY = 'current_user';
 
@@ -219,6 +219,21 @@ class AuthService {
     return {
       'Authorization': `Bearer ${token}`,
     };
+  }
+
+  // Validate token and get user info
+  async validateToken(token: string): Promise<User> {
+    const response = await fetch(`${getApiUrl('backendUrl')}/api/v1/auth/me`, {
+      headers: {
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error('Invalid token');
+    }
+
+    return response.json();
   }
 }
 

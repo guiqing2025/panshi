@@ -1,7 +1,6 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { TypedUseSelectorHook, useDispatch, useSelector } from 'react-redux';
 import authReducer from './slices/authSlice';
-import chatReducer from './slices/chatSlice';
 import knowledgeReducer from './slices/knowledgeSlice';
 import documentsReducer from './slices/documentsSlice';
 import settingsReducer from './slices/settingsSlice';
@@ -14,7 +13,6 @@ import { apiMiddleware } from './middleware/apiMiddleware';
 export const store = configureStore({
   reducer: {
     auth: authReducer,
-    chat: chatReducer,
     knowledge: knowledgeReducer,
     documents: documentsReducer,
     settings: settingsReducer,
@@ -24,11 +22,9 @@ export const store = configureStore({
     getDefaultMiddleware({
       serializableCheck: {
         // Ignore these action types for serialization check
-        ignoredActions: ['chat/addMessage', 'documents/uploadFile'],
+        ignoredActions: ['documents/uploadFile'],
         // Ignore these field paths in all actions
         ignoredActionPaths: ['payload.file', 'payload.timestamp'],
-        // Ignore these paths in the state
-        ignoredPaths: ['chat.messages'],
       },
     }).concat(apiMiddleware),
   devTools: process.env.NODE_ENV !== 'production',

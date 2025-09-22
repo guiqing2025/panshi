@@ -1,130 +1,106 @@
 #!/usr/bin/env python3
 """
-简单测试RAG功能 - 直接使用测试API
+测试简化的RAG问答系统
 """
 
-import requests
+import asyncio
+import httpx
 import json
+import time
 
-def test_simple_rag():
-    """使用简单的测试API测试RAG功能"""
+# 测试配置
+API_BASE = "http://localhost:8888"
+TEST_QUESTIONS = [
+    "什么是数据合规？",
+    "数据保护的基本原则有哪些？",
+    "如何确保数据安全？",
+    "GDPR的主要要求是什么？",
+    "数据泄露应该如何处理？"
+]
+
+async def test_simple_rag():
+    """测试简化的RAG系统"""
+    print("🚀 开始测试简化的RAG问答系统")
+    print("=" * 50)
     
-    print("🔧 简单测试RAG功能...")
-    
-    # 测试1: 使用测试聊天API
-    print("\n📋 测试1: 使用测试聊天API...")
-    
-    test_query = {
-        "message": "根据知识库的文档帮我分析下财富系列的寿险计划",
-        "use_rag": True,
-        "max_tokens": 512,
-        "response_type": "standard"
-    }
-    
-    try:
-        response = requests.post(
-            "http://localhost:8888/api/v1/test/chat",
-            json=test_query,
-            timeout=120  # 增加超时时间
-        )
-        
-        if response.status_code == 200:
-            result = response.json()
-            print("✅ 测试聊天API调用成功")
-            print(f"🔍 使用RAG: {result.get('used_rag', False)}")
-            
-            response_text = result.get('response', '')
-            if response_text and response_text != "抱歉，查询过程中出现错误。请稍后重试。":
-                print(f"📝 回答: {response_text}")
-                print("🎉 RAG功能正常工作！")
-                return True
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        # 1. 检查API健康状态
+        print("1. 检查API健康状态...")
+        try:
+            response = await client.get(f"{API_BASE}/health")
+            if response.status_code == 200:
+                health_data = response.json()
+                print(f"✅ API状态: {health_data['status']}")
+                print(f"   向量存储: {health_data['services']['vector_store']['status']}")
+                print(f"   LLM服务: {health_data['services']['llm']['status']}")
             else:
-                print("❌ 回答为空或错误")
+                print(f"❌ API健康检查失败: {response.status_code}")
+                return
+        except Exception as e:
+            print(f"❌ API连接失败: {e}")
+            return
+        
+        # 2. 获取知识库统计信息
+        print("\n2. 获取知识库统计信息...")
+        try:
+            response = await client.get(f"{API_BASE}/api/v1/simple-chat/knowledge-base/stats")
+            if response.status_code == 200:
+                stats = response.json()
+                print(f"✅ 知识库状态: {stats.get('status', 'unknown')}")
+                print(f"   文档数量: {stats.get('document_count', 'unknown')}")
+                print(f"   集合名称: {stats.get('collection_name', 'unknown')}")
+                print(f"   嵌入模型: {stats.get('embedding_model', 'unknown')}")
+            else:
+                print(f"❌ 获取知识库统计失败: {response.status_code}")
+        except Exception as e:
+            print(f"❌ 获取知识库统计失败: {e}")
+        
+        # 3. 测试文档搜索
+        print("\n3. 测试文档搜索...")
+        try:
+            search_query = "数据合规"
+            response = await client.post(
+                f"{API_BASE}/api/v1/simple-chat/search",
+                json={"question": search_query, "use_knowledge_base": True}
+            )
+            if response.status_code == 200:
+                search_data = response.json()
+                print(f"✅ 搜索查询: {search_data['query']}")
+                print(f"   找到文档: {search_data['total_found']}个")
+                for i, result in enumerate(search_data['results'][:2]):  # 只显示前2个
+                    print(f"   文档{i+1}: {result['filename']} (相似度: {result['score']:.3f})")
+            else:
+                print(f"❌ 文档搜索失败: {response.status_code}")
+        except Exception as e:
+            print(f"❌ 文档搜索失败: {e}")
+        
+        # 4. 测试问答功能
+        print("\n4. 测试问答功能...")
+        for i, question in enumerate(TEST_QUESTIONS, 1):
+            print(f"\n问题 {i}: {question}")
+            try:
+                start_time = time.time()
+                response = await client.post(
+                    f"{API_BASE}/api/v1/simple-chat/ask",
+                    json={"question": question, "use_knowledge_base": True}
+                )
+                end_time = time.time()
                 
-                # 检查性能信息
-                performance = result.get('performance', {})
-                optimization = performance.get('optimization', {})
-                if 'error' in optimization:
-                    print(f"⚠️ 优化错误: {optimization['error']}")
-        else:
-            print(f"❌ 测试聊天API调用失败: {response.status_code}")
-            print(f"错误详情: {response.text}")
-            
-    except Exception as e:
-        print(f"❌ 测试聊天API调用异常: {e}")
-    
-    # 测试2: 尝试不同的查询
-    print("\n📋 测试2: 尝试不同的查询...")
-    
-    simple_query = {
-        "message": "什么是财富系列寿险计划？",
-        "use_rag": True,
-        "max_tokens": 256,
-        "response_type": "quick"
-    }
-    
-    try:
-        response = requests.post(
-            "http://localhost:8888/api/v1/test/chat",
-            json=simple_query,
-            timeout=60
-        )
+                if response.status_code == 200:
+                    data = response.json()
+                    print(f"✅ 回答 ({data['response_time']:.2f}秒):")
+                    print(f"   {data['answer'][:200]}{'...' if len(data['answer']) > 200 else ''}")
+                    print(f"   检索文档: {data['docs_retrieved']}个")
+                    if data['sources']:
+                        print(f"   来源: {data['sources'][0]['filename']}")
+                else:
+                    print(f"❌ 问答失败: {response.status_code}")
+                    print(f"   错误: {response.text}")
+            except Exception as e:
+                print(f"❌ 问答失败: {e}")
         
-        if response.status_code == 200:
-            result = response.json()
-            print("✅ 简单查询成功")
-            
-            response_text = result.get('response', '')
-            if response_text and response_text != "抱歉，查询过程中出现错误。请稍后重试。":
-                print(f"📝 回答: {response_text}")
-                print("🎉 简单RAG查询成功！")
-                return True
-            else:
-                print("❌ 简单查询回答为空")
-        else:
-            print(f"❌ 简单查询失败: {response.status_code}")
-            
-    except Exception as e:
-        print(f"❌ 简单查询异常: {e}")
-    
-    # 测试3: 不使用RAG的查询
-    print("\n📋 测试3: 不使用RAG的查询...")
-    
-    no_rag_query = {
-        "message": "什么是财富系列寿险计划？",
-        "use_rag": False,
-        "max_tokens": 256
-    }
-    
-    try:
-        response = requests.post(
-            "http://localhost:8888/api/v1/test/chat",
-            json=no_rag_query,
-            timeout=60
-        )
-        
-        if response.status_code == 200:
-            result = response.json()
-            print("✅ 非RAG查询成功")
-            
-            response_text = result.get('response', '')
-            if response_text:
-                print(f"📝 回答: {response_text[:200]}...")
-                print("✅ 基础LLM功能正常")
-            else:
-                print("❌ 非RAG查询回答为空")
-        else:
-            print(f"❌ 非RAG查询失败: {response.status_code}")
-            
-    except Exception as e:
-        print(f"❌ 非RAG查询异常: {e}")
-    
-    return False
+        print("\n" + "=" * 50)
+        print("🎉 测试完成！")
 
 if __name__ == "__main__":
-    success = test_simple_rag()
-    if success:
-        print("\n🎉 测试成功！数据合规分析助手可以检索知识库的文档进行分析回答！")
-        print("📋 回答用户问题：根据知识库的文档，财富系列的寿险计划具有以下特点...")
-    else:
-        print("\n❌ 测试失败，需要进一步调试。")
+    asyncio.run(test_simple_rag())

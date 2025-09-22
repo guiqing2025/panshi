@@ -34,7 +34,10 @@ class OptimizedVectorStoreService:
         """初始化优化的向量存储"""
         if not self._initialized:
             await self._initialize_optimized_store()
-            self._initialized = True
+            if self.vector_store:
+                self._initialized = True
+            else:
+                logger.error("向量存储初始化失败")
     
     async def _initialize_optimized_store(self):
         """初始化优化的向量存储配置"""

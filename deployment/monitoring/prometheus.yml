@@ -1,0 +1,38 @@
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - "rag_rules.yml"
+
+scrape_configs:
+  - job_name: 'rag-backend'
+    static_configs:
+      - targets: ['localhost:8888']
+    metrics_path: '/metrics'
+    scrape_interval: 30s
+
+  - job_name: 'rag-vllm'
+    static_configs:
+      - targets: ['localhost:8001']
+    metrics_path: '/metrics'
+    scrape_interval: 30s
+
+  - job_name: 'rag-embedding'
+    static_configs:
+      - targets: ['localhost:8010']
+    metrics_path: '/metrics'
+    scrape_interval: 30s
+
+  - job_name: 'rag-reranking'
+    static_configs:
+      - targets: ['localhost:8012']
+    metrics_path: '/metrics'
+    scrape_interval: 30s
+
+  - job_name: 'rag-chromadb'
+    static_configs:
+      - targets: ['localhost:8005']
+    metrics_path: '/metrics'
+    scrape_interval: 30s

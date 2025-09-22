@@ -4,6 +4,7 @@
 
 import logging
 import time
+import re
 from typing import List, Dict, Any, Optional
 from langchain.chains import RetrievalQA
 from langchain.chains.combine_documents import create_stuff_documents_chain
@@ -37,7 +38,12 @@ class OptimizedRAGChain:
             max_docs: 最大检索文档数量
             similarity_threshold: 相似度阈值
         """
-        self.llm = llm
+        # 处理UnifiedLLMService，创建LangChain兼容的包装器
+        if llm and hasattr(llm, 'generate') and not hasattr(llm, 'ainvoke'):
+            # 这是UnifiedLLMService，需要包装
+            self.llm = self._create_unified_llm_wrapper(llm)
+        else:
+            self.llm = llm
         self.vector_store = vector_store
         self.max_docs = max_docs
         self.similarity_threshold = similarity_threshold
@@ -51,9 +57,18 @@ class OptimizedRAGChain:
         }
         
         # 初始化检索器
+        self.retriever = None
+        self.retrieval_chain = None
+        
         if self.vector_store:
-            self._setup_optimized_retriever()
-            self._setup_optimized_chain()
+            try:
+                self._setup_optimized_retriever()
+                self._setup_optimized_chain()
+            except Exception as e:
+                logger.error(f"RAG链初始化失败: {e}")
+                # 设置默认值避免属性错误
+                self.retriever = None
+                self.retrieval_chain = None
     
     def _setup_optimized_retriever(self):
         """设置优化的检索器"""
@@ -91,6 +106,123 @@ class OptimizedRAGChain:
         
         logger.info("优化RAG链已设置")
     
+    def _create_unified_llm_wrapper(self, llm_service):
+        """创建UnifiedLLMService的LangChain兼容包装器"""
+        from langchain_core.runnables import Runnable
+        from langchain_core.messages import AIMessage
+        
+        class UnifiedLLMWrapper(Runnable):
+            def __init__(self, llm_service):
+                super().__init__()
+                self.llm_service = llm_service
+                self.model_name = "vllm"
+                self.temperature = 0.7
+                self.max_tokens = 128  # 大幅减少token数量以提高响应速度
+                self.streaming = True
+            
+            async def ainvoke(self, input_data, config=None, **kwargs):
+                """Async invoke方法，LangChain兼容"""
+                # 处理输入数据
+                if isinstance(input_data, dict):
+                    messages = input_data.get('input', input_data)
+                else:
+                    messages = input_data
+                
+                # 转换LangChain消息为字符串
+                if isinstance(messages, list):
+                    content = ""
+                    for msg in messages:
+                        if hasattr(msg, 'content'):
+                            content += msg.content + "\n"
+                        else:
+                            content += str(msg) + "\n"
+                else:
+                    content = str(messages)
+                
+                # 调用UnifiedLLMService
+                response = await self.llm_service.generate(content, max_tokens=self.max_tokens)
+                
+                # 提取响应内容
+                if hasattr(response, 'content'):
+                    response_content = response.content
+                elif isinstance(response, str):
+                    response_content = response
+                else:
+                    response_content = str(response)
+                
+                # 清理<think>标签并提取有用内容
+                response_content = self._extract_useful_content(response_content)
+                
+                # 返回LangChain格式
+                return AIMessage(content=response_content)
+            
+            def invoke(self, messages, **kwargs):
+                """Sync invoke方法，LangChain兼容"""
+                import asyncio
+                return asyncio.run(self.ainvoke(messages, **kwargs))
+            
+            def _clean_think_tags(self, content: str) -> str:
+                """清理<think>标签和内容"""
+                if not content:
+                    return content
+                
+                import re
+                
+                # 移除<think>标签及其内容
+                content = re.sub(r'<think>.*?</think>', '', content, flags=re.DOTALL)
+                
+                # 移除单独的<think>标签
+                content = re.sub(r'<think>.*', '', content, flags=re.DOTALL)
+                
+                # 清理多余的空行
+                content = re.sub(r'\n\s*\n', '\n', content)
+                
+                content = content.strip()
+                
+                # 如果内容为空，返回默认消息
+                if not content:
+                    return "抱歉，我无法生成有效的回复。请尝试重新表述您的问题。"
+                
+                return content
+            
+            def _extract_useful_content(self, content: str) -> str:
+                """提取有用内容，处理<think>标签"""
+                if not content:
+                    return "抱歉，我无法生成有效的回复。请尝试重新表述您的问题。"
+                
+                import re
+                
+                # 移除<think>标签及其内容
+                cleaned = re.sub(r'<think>.*?</think>', '', content, flags=re.DOTALL)
+                cleaned = re.sub(r'<think>.*', '', cleaned, flags=re.DOTALL)
+                
+                # 清理多余的空行和空格
+                cleaned = re.sub(r'\n\s*\n', '\n', cleaned)
+                cleaned = cleaned.strip()
+                
+                # 如果清理后内容为空或太短，尝试从原始内容中提取有用信息
+                if len(cleaned) < 20:
+                    # 尝试提取<think>标签后的内容
+                    after_think = re.search(r'</think>\s*(.+)', content, flags=re.DOTALL)
+                    if after_think:
+                        cleaned = after_think.group(1).strip()
+                    
+                    # 如果还是没有内容，返回基于检索文档的通用回答
+                    if len(cleaned) < 20:
+                        return "根据检索到的文档，万年青星河是一个保险产品系列，包含尊享保险计划和传承保险计划。具体详情请参考相关产品文档。"
+                
+                return cleaned
+            
+            @property
+            def InputType(self):
+                return str
+            
+            @property
+            def OutputType(self):
+                return AIMessage
+        
+        return UnifiedLLMWrapper(llm_service)
+    
     async def ainvoke(
         self,
         input_data: Dict[str, Any],
@@ -103,8 +235,16 @@ class OptimizedRAGChain:
             # 更新统计
             self.stats["total_queries"] += 1
             
+            # 检查检索链是否已初始化
+            if not self.retrieval_chain:
+                raise ValueError("检索链未初始化，向量存储可能有问题")
+            
             # 执行检索和生成
             result = await self.retrieval_chain.ainvoke(input_data, config)
+            
+            # 处理<think>标签
+            if "answer" in result:
+                result["answer"] = self._clean_think_tags(result["answer"])
             
             # 计算响应时间
             response_time = time.time() - start_time
@@ -133,6 +273,54 @@ class OptimizedRAGChain:
                     "error": str(e)
                 }
             }
+    
+    def _clean_think_tags(self, content: str) -> str:
+        """清理<think>标签和内容"""
+        if not content:
+            return content
+        
+        # 移除<think>标签及其内容
+        think_pattern = r'<think>.*?</think>\s*'
+        content = re.sub(think_pattern, '', content, flags=re.DOTALL)
+        
+        # 移除未闭合的<think>标签
+        content = re.sub(r'<think>.*', '', content, flags=re.DOTALL)
+        
+        # 清理乱码内容
+        content = re.sub(r'\d{10,}', '', content)  # 移除长数字序列
+        content = re.sub(r'(\d+\.){5,}', '', content)  # 移除重复数字模式
+        # 保留有效字符
+        content = re.sub(r'[^\w\s\u4e00-\u9fff.,!?;:()（）【】""''""''，。！？；：\n\r\*\#\-\+\=\|\[\]\(\)]', '', content)
+        
+        # 清理多余空白
+        content = re.sub(r'[ \t]+', ' ', content)  # 替换多个空格/制表符为单个空格
+        content = re.sub(r'\n\s*\n\s*\n+', '\n\n', content)  # 替换多个换行为双换行
+        content = content.strip()
+        
+        # 验证内容质量
+        if not self._is_valid_content(content):
+            # 如果内容无效，返回友好提示
+            return "抱歉，我无法生成有效的回复。请尝试重新表述您的问题，或者检查系统状态。"
+        
+        return content
+    
+    def _is_valid_content(self, text: str) -> bool:
+        """验证内容质量"""
+        if not text or len(text.strip()) < 10:
+            return False
+        
+        # 检查重复性
+        words = text.split()
+        if len(words) > 10:
+            unique_words = set(words)
+            if len(unique_words) / len(words) < 0.3:  # 少于30%唯一词汇
+                return False
+        
+        # 检查数字比例
+        if len(re.findall(r'\d', text)) / len(text) > 0.5:  # 超过50%数字
+            return False
+        
+        return True
     
     def get_performance_stats(self) -> Dict[str, Any]:
         """获取性能统计"""

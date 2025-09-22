@@ -14,6 +14,7 @@ const BedrockDashboard = lazy(() => import('./pages/BedrockDashboard'));
 const DocumentDashboard = lazy(() => import('./components/DocumentDashboard/DocumentDashboard').then(m => ({ default: m.default || (() => <div>Document Dashboard</div>) })));
 const KnowledgeBase = lazy(() => import('./components/KnowledgeBase/KnowledgeBase').then(m => ({ default: m.KnowledgeBase || (() => <div>Knowledge Base</div>) })));
 const Settings = lazy(() => import('./components/Settings/Settings').then(m => ({ default: m.Settings || (() => <div>Settings</div>) })));
+const ComplianceMonitoringPage = lazy(() => import('./pages/ComplianceMonitoringPage'));
 
 // Loading component
 const LoadingFallback = () => (
@@ -31,7 +32,7 @@ const LoadingFallback = () => (
 
 // Protected route wrapper
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const isAuthenticated = localStorage.getItem('access_token');
+  const isAuthenticated = localStorage.getItem('auth_token');
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
@@ -107,6 +108,15 @@ const AppRoutes: React.FC = () => {
           element={
             <ProtectedRoute>
               <Settings />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/compliance-monitoring"
+          element={
+            <ProtectedRoute>
+              <ComplianceMonitoringPage />
             </ProtectedRoute>
           }
         />

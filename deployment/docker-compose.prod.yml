@@ -1,0 +1,100 @@
+
+version: '3.8'
+
+services:
+  vllm:
+    build: .
+    ports:
+      - "8001:8001"
+    environment:
+      - MODEL_PATH=/models/DeepSeek-R1-0528-Qwen3-8B
+    volumes:
+      - ./models:/models
+    command: >
+      vllm serve /models/DeepSeek-R1-0528-Qwen3-8B
+      --port 8001 --dtype float16 --tensor-parallel-size 2
+      --block-size 32 --max-num-seqs 64 --max-model-len 12288
+      --gpu_memory_utilization=0.45 --api_key 123456
+      --served-model-name vllm
+
+  embedding:
+    build: .
+    ports:
+      - "8010:8010"
+    environment:
+      - MODEL_PATH=/models/Qwen3-Embedding-8B
+    volumes:
+      - ./models:/models
+    command: >
+      python -m vllm.entrypoints.openai.api_server
+      --model /models/Qwen3-Embedding-8B
+      --tensor-parallel-size 2 --max-model-len 8096
+      --gpu-memory-utilization 0.3 --port 8010 --host 0.0.0.0
+      --served-model-name Qwen3-Embedding-8B --task embed
+      --api-key 123456
+
+  reranking:
+    build: .
+    ports:
+      - "8012:8012"
+    environment:
+      - MODEL_PATH=/models/Qwen3-Reranker-8B
+    volumes:
+      - ./models:/models
+    command: >
+      python -m vllm.entrypoints.openai.api_server
+      --model /models/Qwen3-Reranker-8B
+      --tensor-parallel-size 2 --max_model_len=8096
+      --gpu_memory_utilization=0.3 --port 8012 --host 0.0.0.0
+      --served-model-name Qwen3-Reranker-8B --task embed
+      --api_key 123456
+
+  chromadb:
+    image: chromadb/chroma:latest
+    ports:
+      - "8005:8000"
+    volumes:
+      - ./data/chromadb:/chroma/chroma
+    environment:
+      - CHROMA_SERVER_HOST=0.0.0.0
+      - CHROMA_SERVER_HTTP_PORT=8000
+
+  backend:
+    build: .
+    ports:
+      - "8888:8888"
+    depends_on:
+      - vllm
+      - embedding
+      - reranking
+      - chromadb
+    environment:
+      - VLLM_API_BASE=http://vllm:8001/v1
+      - EMBEDDING_API_BASE=http://embedding:8010/v1
+      - RERANKING_API_BASE=http://reranking:8012/v1
+      - CHROMA_HOST=chromadb
+      - CHROMA_PORT=8000
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+
+  prometheus:
+    image: prom/prometheus:latest
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./deployment/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - ./deployment/monitoring/grafana_dashboard.json:/var/lib/grafana/dashboards/rag_dashboard.json

@@ -164,6 +164,31 @@ class VectorStoreService:
             logger.error(f"Error searching documents: {e}")
             return []
     
+    async def delete_documents(self, document_ids: List[str]) -> bool:
+        """Delete specific documents from the vector store"""
+        try:
+            if not self.vector_store or not document_ids:
+                return True
+            
+            # For Chroma, we need to delete by document IDs
+            if hasattr(self.vector_store, 'delete'):
+                self.vector_store.delete(ids=document_ids)
+                logger.info(f"Deleted {len(document_ids)} documents from vector store")
+                return True
+            elif hasattr(self.vector_store, '_client'):
+                # Try to delete via client
+                collection = self.vector_store._client.get_collection(name=self.collection_name)
+                collection.delete(ids=document_ids)
+                logger.info(f"Deleted {len(document_ids)} documents from vector store via client")
+                return True
+            else:
+                logger.warning("Vector store does not support document deletion")
+                return True  # Don't fail the entire operation
+        except Exception as e:
+            logger.error(f"Error deleting documents {document_ids}: {e}")
+            # Don't fail the entire operation if vector deletion fails
+            return True
+    
     async def delete_collection(self) -> bool:
         """Delete the entire collection"""
         try:

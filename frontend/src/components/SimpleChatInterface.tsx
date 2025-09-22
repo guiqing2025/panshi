@@ -148,11 +148,12 @@ const SimpleChatInterface: React.FC = () => {
         },
         body: JSON.stringify({
           message: inputValue,
-          use_rag: false, // 暂时禁用RAG模式，提高响应速度
+          use_rag: true, // 启用RAG模式，使用即时RAG服务
           temperature: 0.7, // 使用固定温度值，确保回答的专业性
-          max_tokens: 2048, // 增加token数量，支持完整的长回答
+          max_tokens: 256, // 增加token数量，确保完整回答
+          response_type: "ultra_fast", // 使用超快速模式，极速响应
         }),
-        signal: AbortSignal.timeout(120000), // 增加超时时间到120秒，支持长回答生成
+        signal: AbortSignal.timeout(15000), // 设置15秒超时，确保完整回答
       });
 
       if (!response.ok) {
@@ -164,12 +165,24 @@ const SimpleChatInterface: React.FC = () => {
       
       let content = '抱歉，我无法生成回复。';
       if (data.status === 'success' && data.response) {
-        content = data.response;
+        // 检查response是否是对象，如果是则获取content字段
+        if (typeof data.response === 'object' && data.response.content) {
+          content = typeof data.response.content === 'string' ? data.response.content : String(data.response.content);
+        } else if (typeof data.response === 'string') {
+          content = data.response;
+        } else {
+          content = String(data.response);
+        }
       } else if (data.message) {
-        content = data.message;
+        content = typeof data.message === 'string' ? data.message : String(data.message);
       } else {
         console.error('Unexpected API response format:', data);
         content = '抱歉，我无法生成有效的回复。请检查LLM服务状态。';
+      }
+
+      // 确保content是字符串类型
+      if (typeof content !== 'string') {
+        content = String(content);
       }
 
       // 模拟打字效果

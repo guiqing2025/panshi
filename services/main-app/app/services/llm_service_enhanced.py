@@ -31,6 +31,7 @@ class LLMProvider(Enum):
     LOCAL_MLX = "local_mlx"
     LMSTUDIO = "lmstudio"
     OPENAI_COMPATIBLE = "openai_compatible"
+    MOCK = "mock"
     AUTO = "auto"  # Automatic selection based on availability
 
 
@@ -150,8 +151,25 @@ class UnifiedLLMService:
                 logger.error(f"Failed to initialize OpenAI-compatible provider: {e}")
                 raise
 
+        # Mock provider (for testing without real LLM)
+        if llm_provider == 'mock':
+            try:
+                mock_config = {
+                    "model_name": "mock-llm",
+                    "max_tokens": getattr(settings, 'LLM_MAX_TOKENS', 2048),
+                    "temperature": getattr(settings, 'LLM_TEMPERATURE', 0.7)
+                }
+                logger.info("Initializing Mock provider")
+                provider = MockProvider(mock_config)
+                await provider.initialize()
+                self.providers[LLMProvider.MOCK.value] = provider
+                logger.info("Mock provider initialized")
+            except Exception as e:
+                logger.error(f"Mock provider initialization failed: {e}")
+                raise
+
         # OpenRouter provider - only if not using OpenAI/vLLM exclusively
-        if llm_provider != 'openai' and llm_provider != 'vllm':
+        if llm_provider != 'openai' and llm_provider != 'vllm' and llm_provider != 'mock':
             if hasattr(settings, 'OPENROUTER_API_KEY') and settings.OPENROUTER_API_KEY:
                 try:
                     provider = OpenRouterProvider({
@@ -553,6 +571,101 @@ class UnifiedLLMService:
             await self.redis_client.close()
         
         self._initialized = False
+
+
+class MockProvider(BaseLLMProvider):
+    """Mock LLM provider for testing"""
+    
+    def __init__(self, config: Dict[str, Any]):
+        super().__init__(config)
+        self.model_name = config.get("model_name", "mock-llm")
+        self.max_tokens = config.get("max_tokens", 2048)
+        self.temperature = config.get("temperature", 0.7)
+    
+    async def initialize(self):
+        """Initialize the mock provider"""
+        self._initialized = True
+        logger.info(f"Mock provider initialized with model: {self.model_name}")
+    
+    async def generate(self, messages: Union[str, List[Dict[str, str]]], **kwargs) -> LLMResponse:
+        """Generate a mock response"""
+        if not self._initialized:
+            raise RuntimeError("Provider not initialized")
+        
+        # Extract prompt from messages
+        if isinstance(messages, str):
+            prompt = messages
+        elif isinstance(messages, list) and len(messages) > 0:
+            # Get the last user message
+            prompt = messages[-1].get("content", "") if isinstance(messages[-1], dict) else str(messages[-1])
+        else:
+            prompt = "Hello"
+        
+        # Simulate processing time
+        await asyncio.sleep(0.1)
+        
+        # Generate a mock response based on the prompt
+        if "你好" in prompt or "hello" in prompt.lower():
+            response = "你好！我是数据合规分析助手，专门帮助您处理数据合规相关的问题。请告诉我您需要什么帮助？"
+        elif "数据合规" in prompt or "compliance" in prompt.lower():
+            response = "数据合规是指组织在处理、存储、传输和使用数据时必须遵守相关法律法规、行业标准和内部政策的要求。这包括但不限于：\n\n1. 数据保护法规（如GDPR、CCPA等）\n2. 行业特定法规（如HIPAA、PCI DSS等）\n3. 数据安全标准（如ISO 27001等）\n4. 内部数据治理政策\n\n合规管理需要建立完善的数据治理框架，包括数据分类、风险评估、控制措施、监控审计等环节。"
+        else:
+            response = f"这是一个模拟回复，针对您的问题：{prompt[:50]}...\n\n作为数据合规分析助手，我建议您提供更具体的问题，这样我可以为您提供更准确的合规分析和建议。"
+        
+        # Update metrics
+        self.metrics["total_requests"] += 1
+        self.metrics["total_tokens"] += len(response.split())
+        
+        # Return LLMResponse object
+        return LLMResponse(
+            content=response,
+            model=self.model_name,
+            provider="mock",
+            usage=TokenUsage(
+                prompt_tokens=len(prompt.split()),
+                completion_tokens=len(response.split()),
+                total_tokens=len(prompt.split()) + len(response.split())
+            ),
+            response_time=0.1,
+            metadata={"mock": True}
+        )
+    
+    async def stream(self, messages: Union[str, List[Dict[str, str]]], **kwargs) -> AsyncGenerator[str, None]:
+        """Stream a mock response"""
+        response_obj = await self.generate(messages, **kwargs)
+        response = response_obj.content
+        
+        # Simulate streaming by yielding chunks
+        words = response.split()
+        for i, word in enumerate(words):
+            if i > 0:
+                yield " "
+            yield word
+            await asyncio.sleep(0.05)  # Simulate streaming delay
+    
+    async def count_tokens(self, text: str) -> int:
+        """Count tokens in text (mock implementation)"""
+        return len(text.split())
+    
+    async def embed(self, texts: List[str]) -> List[List[float]]:
+        """Generate embeddings (mock implementation)"""
+        # Return random embeddings for testing
+        import random
+        return [[random.random() for _ in range(384)] for _ in texts]
+    
+    async def health_check(self) -> bool:
+        """Check if provider is healthy"""
+        return self._initialized
+    
+    async def stream_generate(self, messages: Union[str, List[Dict[str, str]]], **kwargs) -> AsyncGenerator[str, None]:
+        """Stream generate (alias for stream)"""
+        async for chunk in self.stream(messages, **kwargs):
+            yield chunk
+    
+    async def close(self):
+        """Close the mock provider"""
+        self._initialized = False
+        logger.info("Mock provider closed")
 
 
 # Singleton instance

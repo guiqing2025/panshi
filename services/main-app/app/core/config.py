@@ -61,11 +61,11 @@ class Settings(BaseSettings):
     # LLM Configuration (LM Studio with MLX-optimized model)
     LLM_PROVIDER: str = Field(default="openai", env="LLM_PROVIDER")  # LM Studio uses OpenAI API
     LLM_MODEL: str = Field(
-        default="qwen3-8b-mlx-bf16",
+        default="vllm",
         env="LLM_MODEL"
     )
-    LLM_API_KEY: Optional[str] = Field(default="not-required", env="LLM_API_KEY")  # LM Studio doesn't need key
-    LLM_BASE_URL: Optional[str] = Field(default="http://localhost:1234/v1", env="LLM_BASE_URL")
+    LLM_API_KEY: Optional[str] = Field(default="123456", env="LLM_API_KEY")  # VLLM API key
+    LLM_BASE_URL: Optional[str] = Field(default="http://localhost:8001/v1", env="LLM_BASE_URL")
     LLM_TEMPERATURE: float = Field(default=0.7, env="LLM_TEMPERATURE")
     LLM_MAX_TOKENS: int = Field(default=4096, env="LLM_MAX_TOKENS")
     LLM_TIMEOUT: int = Field(default=60, env="LLM_TIMEOUT")
@@ -88,11 +88,11 @@ class Settings(BaseSettings):
     # Embedding Configuration
     EMBEDDING_PROVIDER: str = Field(default="openai", env="EMBEDDING_PROVIDER")
     EMBEDDING_MODEL: str = Field(
-        default="text-embedding-3-small",
+        default="Qwen3-Embedding-8B",
         env="EMBEDDING_MODEL"
     )
-    EMBEDDING_API_KEY: Optional[str] = Field(default=None, env="EMBEDDING_API_KEY")
-    EMBEDDING_API_BASE: Optional[str] = Field(default="http://localhost:8002", env="EMBEDDING_API_BASE")
+    EMBEDDING_API_KEY: Optional[str] = Field(default="123456", env="EMBEDDING_API_KEY")
+    EMBEDDING_API_BASE: Optional[str] = Field(default="http://localhost:8010/v1", env="EMBEDDING_API_BASE")
     EMBEDDING_DIMENSIONS: int = Field(default=1536, env="EMBEDDING_DIMENSIONS")
     EMBEDDING_BATCH_SIZE: int = Field(default=100, env="EMBEDDING_BATCH_SIZE")
     
@@ -101,7 +101,7 @@ class Settings(BaseSettings):
     VECTOR_STORE_HOST: str = Field(default="localhost", env="VECTOR_STORE_HOST")
     VECTOR_STORE_PORT: int = Field(default=8000, env="VECTOR_STORE_PORT")
     VECTOR_STORE_COLLECTION: str = Field(
-        default="compliance_documents",
+        default="compliance_docs",
         env="VECTOR_STORE_COLLECTION"
     )
     VECTOR_STORE_API_KEY: Optional[str] = Field(default=None, env="VECTOR_STORE_API_KEY")
@@ -112,16 +112,17 @@ class Settings(BaseSettings):
         env="CHROMA_PERSIST_DIRECTORY"
     )
     CHROMA_SERVER_HOST: str = Field(default="localhost", env="CHROMA_SERVER_HOST")
-    CHROMA_SERVER_PORT: int = Field(default=8000, env="CHROMA_SERVER_PORT")
+    CHROMA_SERVER_PORT: int = Field(default=8005, env="CHROMA_SERVER_PORT")
     
     # Reranking Configuration
-    RERANKING_ENABLED: bool = Field(default=False, env="RERANKING_ENABLED")
-    RERANKING_PROVIDER: str = Field(default="cohere", env="RERANKING_PROVIDER")
+    RERANKING_ENABLED: bool = Field(default=True, env="RERANKING_ENABLED")
+    RERANKING_PROVIDER: str = Field(default="vllm", env="RERANKING_PROVIDER")
     RERANKING_MODEL: str = Field(
-        default="rerank-english-v2.0",
+        default="Qwen3-Reranker-8B",
         env="RERANKING_MODEL"
     )
-    RERANKING_API_KEY: Optional[str] = Field(default=None, env="RERANKING_API_KEY")
+    RERANKING_API_KEY: Optional[str] = Field(default="123456", env="RERANKING_API_KEY")
+    RERANKING_API_BASE: str = Field(default="http://localhost:8012/v1", env="RERANKING_API_BASE")
     RERANKING_TOP_K: int = Field(default=10, env="RERANKING_TOP_K")
     
     # Document Processing

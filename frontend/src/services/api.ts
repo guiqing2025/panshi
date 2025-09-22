@@ -19,7 +19,7 @@ export const apiClient = axios.create({
 // Request interceptor for auth token
 apiClient.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('access_token');
+    const token = localStorage.getItem('auth_token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -98,7 +98,17 @@ export const chatAPI = {
 
     // For test endpoint, we get the full response and simulate streaming
     const data = await response.json();
-    const content = data.response || '';
+    let content = '';
+    if (data.response) {
+      // 检查response是否是对象，如果是则获取content字段
+      if (typeof data.response === 'object' && data.response.content) {
+        content = typeof data.response.content === 'string' ? data.response.content : String(data.response.content);
+      } else if (typeof data.response === 'string') {
+        content = data.response;
+      } else {
+        content = String(data.response);
+      }
+    }
     
     // Simulate streaming by sending chunks of text
     const words = content.split('');

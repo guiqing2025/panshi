@@ -11,7 +11,7 @@ import { theme } from './theme';
 import { WebSocketProvider } from './contexts/WebSocketContext';
 import { AuthProvider } from './contexts/AuthContext';
 import { NotificationProvider } from './contexts/NotificationContext';
-import AppRoutes from './routes';
+import AppRoutes from './routes.tsx';
 import Layout from './layouts/MainLayout';
 
 // Create a query client instance
@@ -36,7 +36,12 @@ function App() {
       <QueryClientProvider client={queryClient}>
         <ThemeProvider theme={theme}>
           <CssBaseline />
-          <Router>
+          <Router
+            future={{
+              v7_startTransition: true,
+              v7_relativeSplatPath: true,
+            }}
+          >
             <AuthProvider>
               <WebSocketProvider>
                 <NotificationProvider>

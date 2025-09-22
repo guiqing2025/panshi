@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 import logging
 from typing import Dict, Any
 
-from app.api.v1 import chat, knowledge, documents, auth, settings, test, audit, audit_enhanced, audit_websocket, monitoring, security_enhancement, security_testing, rag_optimization
+from app.api.v1 import chat, knowledge, documents, auth, settings, test, audit, audit_enhanced, audit_websocket, monitoring, security_enhancement, security_testing, rag_optimization, simple_chat, reranking, multi_stage_retrieval, reranking_optimization, reranking_monitoring, rag_stage4_integration, rag_stage4_performance
 from app.core.config import settings as app_settings
 from app.core.logging import setup_logging
 from app.middleware.error_handler import error_handler_middleware
@@ -59,6 +59,21 @@ async def lifespan(app: FastAPI):
         await rag_optimization_service.initialize()
         logger.info("RAG optimization service initialized")
         
+        # Initialize simple RAG service
+        from app.services.simple_rag_service import simple_rag_service
+        await simple_rag_service.initialize()
+        logger.info("Simple RAG service initialized")
+        
+        # Initialize multi-stage retrieval service
+        from app.services.multi_stage_retrieval import multi_stage_retrieval
+        multi_stage_retrieval.vector_store = vector_store_service
+        logger.info("Multi-stage retrieval service initialized")
+        
+        # Initialize reranking monitoring service
+        from app.services.reranking_monitor import reranking_monitor
+        await reranking_monitor.start_monitoring()
+        logger.info("Reranking monitoring service initialized")
+        
         # Initialize WebSocket message broker (only if Redis is enabled)
         if getattr(app_settings, 'REDIS_ENABLED', True):
             try:
@@ -93,6 +108,10 @@ async def lifespan(app: FastAPI):
         await vector_store_service.close()
         await unified_llm_service.close()
         await embedding_service.close()
+        
+        # Stop reranking monitoring service
+        from app.services.reranking_monitor import reranking_monitor
+        await reranking_monitor.stop_monitoring()
         if getattr(app_settings, 'REDIS_ENABLED', True):
             try:
                 from app.api.v1.message_queue import message_broker
@@ -142,6 +161,13 @@ app.include_router(monitoring.router, prefix="/api/v1", tags=["monitoring"])
 app.include_router(security_enhancement.router, prefix="/api/v1", tags=["security-enhancement"])
 app.include_router(security_testing.router, prefix="/api/v1", tags=["security-testing"])
 app.include_router(rag_optimization.router, tags=["rag-optimization"])
+app.include_router(simple_chat.router, prefix="/api/v1", tags=["simple-chat"])
+app.include_router(reranking.router, prefix="/api/v1", tags=["reranking"])
+app.include_router(multi_stage_retrieval.router, prefix="/api/v1", tags=["multi-stage-retrieval"])
+app.include_router(reranking_optimization.router, prefix="/api/v1", tags=["reranking-optimization"])
+app.include_router(reranking_monitoring.router, prefix="/api/v1", tags=["reranking-monitoring"])
+app.include_router(rag_stage4_integration.router, tags=["rag-stage4-integration"])
+app.include_router(rag_stage4_performance.router, tags=["rag-stage4-performance"])
 
 # Include WebSocket routers
 from app.api.v1 import websocket

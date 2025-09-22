@@ -9,7 +9,7 @@ import logging
 
 from app.services.chat_service import chat_service
 from app.services.vector_store import vector_store_service
-from app.services.llm_service import llm_service
+from app.services.llm_service_enhanced import unified_llm_service
 from app.services.embedding_service import embedding_service
 from app.core.performance_config import performance_config
 
@@ -65,26 +65,24 @@ async def test_chat(request: TestChatRequest) -> Dict[str, Any]:
         logger.info(f"Performance config - Tokens: {final_max_tokens}, Timeout: {optimal_timeout}s, Type: {request.response_type}")
         
         if request.use_rag:
-            # Use optimized RAG service
-            from app.services.rag_optimization_service import rag_optimization_service
+            # Use instant RAG service for immediate response
+            from app.services.instant_rag_service import instant_rag_service
             
             # Initialize if needed
-            if not rag_optimization_service._initialized:
-                await rag_optimization_service.initialize()
+            if not instant_rag_service._initialized:
+                await instant_rag_service.initialize()
             
-            # Use optimized RAG query
-            result = await rag_optimization_service.optimized_query(
-                query=request.message,
-                response_type=request.response_type or "standard",
-                use_adaptive=True
+            # Use instant RAG query
+            result = await instant_rag_service.instant_query(
+                query=request.message
             )
             
             response = result.get("answer", "")
-            optimization_info = result.get("optimization", {})
+            optimization_info = result.get("performance", {})
         else:
             # Direct LLM call with optimized parameters
-            response = await llm_service.generate(
-                prompt=request.message,
+            response = await unified_llm_service.generate(
+                messages=request.message,
                 max_tokens=final_max_tokens,
                 temperature=request.temperature or perf_config["temperature"]
             )
