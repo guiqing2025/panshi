@@ -152,23 +152,14 @@ const SimpleChatInterface: React.FC = () => {
     setMessages(prev => [...prev, processingMessage]);
 
     try {
-            const response = await fetch('http://localhost:8888/api/v1/chat/stream', {
+            const response = await fetch('http://localhost:8888/api/v1/test/chat-simple', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('auth_token')}`
+          'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          messages: [
-            {
-              role: 'user',
-              content: inputValue
-            }
-          ],
-          stream: true,
-          use_knowledge_base: true,
-          max_tokens: 8192,
-          temperature: 0.7
+          message: inputValue,
+          use_rag: true
         }),
         signal: AbortSignal.timeout(180000), // 设置180秒超时，确保完整回答
       });
@@ -177,90 +168,27 @@ const SimpleChatInterface: React.FC = () => {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
 
-      // 处理流式响应
-      const reader = response.body?.getReader();
-      const decoder = new TextDecoder();
-      let content = '';
+      // 处理JSON响应
+      const data = await response.json();
       
-      if (!reader) {
-        throw new Error('无法读取响应流');
-      }
-
       // 移除处理中的消息
       setMessages(prev => prev.filter(msg => !msg.isProcessing));
-
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          
-          const chunk = decoder.decode(value, { stream: true });
-          const lines = chunk.split('\n');
-          
-          for (const line of lines) {
-            if (line.startsWith('data: ')) {
-              const data = line.slice(6);
-              if (data && data !== '[DONE]') {
-                // 解码Unicode转义序列
-                let decodedData = data;
-                try {
-                  // 处理Unicode转义序列
-                  decodedData = data.replace(/\\u([0-9a-fA-F]{4})/g, (match, hex) => {
-                    return String.fromCharCode(parseInt(hex, 16));
-                  });
-                } catch (e) {
-                  console.warn('Failed to decode Unicode:', e);
-                }
-                
-                // 过滤掉<think>标签内容
-                if (decodedData.includes('<think>')) {
-                  // 跳过<think>标签开始
-                  const thinkStart = decodedData.indexOf('<think>');
-                  if (thinkStart !== -1) {
-                    decodedData = decodedData.substring(0, thinkStart);
-                  }
-                } else if (decodedData.includes('</think>')) {
-                  // 跳过</think>标签结束
-                  const thinkEnd = decodedData.indexOf('</think>');
-                  if (thinkEnd !== -1) {
-                    decodedData = decodedData.substring(thinkEnd + 8);
-                  }
-                } else if (content.includes('<think>') && !content.includes('</think>')) {
-                  // 如果正在<think>标签内，跳过这部分内容
-                  return;
-                }
-                
-                // 只添加非空内容
-                if (decodedData.trim()) {
-                  content += decodedData;
-                  // 实时更新消息内容
-                  setMessages(prev =>
-                    prev.map(msg =>
-                      msg.id === assistantMessageId
-                        ? { ...msg, content: content }
-                        : msg
-                    )
-                  );
-                }
-              }
-            }
-          }
-        }
-      } finally {
-        reader.releaseLock();
-      }
-
-      // 如果没有收到任何内容，显示默认消息
-      if (!content.trim()) {
+      
+      let content = '';
+      if (data.status === 'success' && data.response) {
+        content = data.response;
+      } else {
         content = '抱歉，我无法生成有效的回复。请检查LLM服务状态。';
-        setMessages(prev =>
-          prev.map(msg =>
-            msg.id === assistantMessageId
-              ? { ...msg, content: content }
-              : msg
-          )
-        );
       }
+      
+      // 更新助手消息
+      setMessages(prev =>
+        prev.map(msg =>
+          msg.id === assistantMessageId
+            ? { ...msg, content: content }
+            : msg
+        )
+      );
     } catch (error) {
       console.error('Error sending message:', error);
       
