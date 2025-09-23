@@ -17,7 +17,7 @@ from app.models.audit_log import (
     AuditLogSearchResult, AuditLogStatistics
 )
 from app.services.audit_service_enhanced import audit_service_enhanced, AuditLogEntry
-from app.core.security import get_current_user
+from app.core.auth import get_current_user
 
 logger = logging.getLogger(__name__)
 

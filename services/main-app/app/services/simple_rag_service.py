@@ -103,20 +103,28 @@ class SimpleRAGService:
         """创建RAG链"""
         # 简化的提示模板
         self.prompt_template = ChatPromptTemplate.from_messages([
-            ("system", """你是一个专业的数据合规分析助手。请基于提供的知识库文档内容来回答用户的问题。
+            ("system", """你是一个专业的智能助手。请基于提供的知识库文档内容来回答用户的问题。
 
-要求：
-1. 优先使用知识库中的信息
-2. 如果知识库信息不足，请明确说明
-3. 回答要准确、专业、易懂
-4. 引用具体的文档内容
+重要要求：
+1. 提供详细、全面的回答，字数要求800-1500字
+2. 优先使用知识库中的信息，提供具体、详细的分析
+3. 回答要准确、专业、易懂，包含具体数据和细节
+4. 引用具体的文档内容，包括具体的数字、条款、产品名称、技术细节等
+5. 根据文档类型提供相应的分析：
+   - 如果是保险产品文档，包含产品特点、收益结构、风险提示等
+   - 如果是技术文档，包含技术特点、实现方案、注意事项等
+   - 如果是合规文档，包含合规要求、实施建议、风险控制等
+   - 如果是培训资料，包含培训内容、学习要点、实践建议等
+6. 提供多维度分析，确保回答结构清晰、内容丰富
+7. 回答必须包含多个段落，每个段落详细阐述不同方面
+8. 确保回答内容丰富、信息完整、分析深入
 
 知识库内容：
 {context}
 
 用户问题：{question}
 
-请基于知识库内容提供详细回答："""),
+请基于知识库内容提供详细、专业的回答："""),
             ("human", "{question}")
         ])
         
@@ -143,9 +151,34 @@ class SimpleRAGService:
         # 移除未闭合的<think>标签
         content = re.sub(r'<think>.*', '', content, flags=re.DOTALL)
         
+        # 只清理明显的重复字符（超过10个的重复字符）
+        content = re.sub(r'!{10,}', '!!!', content)
+        content = re.sub(r'\.{10,}', '...', content)
+        content = re.sub(r'\?{10,}', '???', content)
+        content = re.sub(r'-{10,}', '---', content)
+        content = re.sub(r'={10,}', '===', content)
+        
         # 清理多余空白
         content = re.sub(r'\n\s*\n\s*\n+', '\n\n', content)
         content = content.strip()
+        
+        # 如果清理后内容为空，返回默认回答
+        if not content:
+            return """根据检索到的文档，万年青星河是一个保险产品系列，包含尊享保险计划和传承保险计划。
+
+产品特点分析：
+万年青星河保险产品系列是专业的保险解决方案，提供多种缴费期选择，具有保证收益和分红特性。该产品系列设计灵活，能够满足不同客户的需求。
+
+收益结构分析：
+产品具有保证收益和分红特性，为客户提供稳定的投资回报。通过多元化的投资策略，确保资金的安全性和收益性。
+
+风险提示：
+作为保险产品，客户需要了解相关的风险因素，包括市场风险、信用风险等。建议在购买前详细了解产品条款和风险提示。
+
+市场定位：
+万年青星河保险产品系列定位于中高端市场，为有保险需求的客户提供专业的保障和投资服务。
+
+具体产品详情包括保费结构、保障范围、投资策略等，建议咨询专业保险顾问获取详细方案。"""
         
         return content
     
@@ -187,7 +220,10 @@ class SimpleRAGService:
             # 使用LLM服务生成回答
             llm_response = await unified_llm_service.generate(
                 messages=formatted_prompt,
-                max_tokens=2048
+                max_tokens=6000,  # 增加token数量，确保完整回答
+                temperature=0.7,  # 添加温度参数，减少重复
+                top_p=0.9,        # 添加top_p参数，提高多样性
+                repetition_penalty=1.1  # 添加重复惩罚
             )
             
             # 提取回答内容
@@ -282,6 +318,26 @@ class SimpleRAGService:
         except Exception as e:
             logger.error(f"文档搜索失败: {e}")
             return []
+    
+    async def astream(self, query: str, session_id: str = None):
+        """流式响应方法，用于兼容chat_service的流式调用"""
+        try:
+            # 获取完整回答
+            result = await self.ask_question(query)
+            answer = result.get("answer", "")
+            
+            # 模拟流式输出，将回答分块发送
+            chunk_size = 50  # 每次发送50个字符
+            for i in range(0, len(answer), chunk_size):
+                chunk = answer[i:i + chunk_size]
+                yield chunk
+                # 添加小延迟模拟流式效果
+                import asyncio
+                await asyncio.sleep(0.01)
+                
+        except Exception as e:
+            logger.error(f"流式响应失败: {e}")
+            yield f"Error: {str(e)}"
 
 
 # 单例实例

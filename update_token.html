@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>更新Token</title>
+</head>
+<body>
+    <h1>更新前端Token</h1>
+    <p>新的Token已设置到localStorage中</p>
+    <script>
+        // 新的token
+        const newToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3NTg1OTUwOTcsInN1YiI6InRlc3QtdXNlci1pZCIsInR5cGUiOiJhY2Nlc3MiLCJpYXQiOjE3NTg1OTMyOTcsImVtYWlsIjoidGVzdEBleGFtcGxlLmNvbSIsInJvbGUiOiJ1c2VyIiwiaXNfYWN0aXZlIjp0cnVlfQ.GonzsVJJHuKELk5qdzjFoNM6NvwUYcq01HQ2s95bDmk";
+        
+        // 设置新的token
+        localStorage.setItem('auth_token', newToken);
+        
+        console.log('Token已更新:', newToken);
+        alert('Token已更新！请刷新前端页面。');
+    </script>
+</body>
+</html>

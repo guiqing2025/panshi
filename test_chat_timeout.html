@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>聊天超时测试</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .test-container { max-width: 800px; margin: 0 auto; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        .result { margin: 10px 0; padding: 10px; border-radius: 3px; }
+        .success { background-color: #d4edda; color: #155724; }
+        .error { background-color: #f8d7da; color: #721c24; }
+        .loading { background-color: #d1ecf1; color: #0c5460; }
+        button { padding: 10px 20px; margin: 5px; cursor: pointer; }
+        textarea { width: 100%; height: 100px; margin: 10px 0; }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <h1>聊天超时测试</h1>
+        
+        <div class="test-section">
+            <h3>测试1: 简单查询（快速响应）</h3>
+            <button onclick="testSimpleQuery()">测试简单查询</button>
+            <div id="simpleResult" class="result" style="display: none;"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>测试2: 复杂查询（RAG处理）</h3>
+            <button onclick="testComplexQuery()">测试复杂查询</button>
+            <div id="complexResult" class="result" style="display: none;"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>测试3: 自定义查询</h3>
+            <textarea id="customQuery" placeholder="输入您的问题...">分析下万年青星河2培训资料的内容</textarea>
+            <button onclick="testCustomQuery()">测试自定义查询</button>
+            <div id="customResult" class="result" style="display: none;"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>测试4: 超时测试（60秒）</h3>
+            <button onclick="testTimeout()">测试超时设置</button>
+            <div id="timeoutResult" class="result" style="display: none;"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8888/api/v1';
+        
+        async function makeRequest(message, timeout = 60000) {
+            const startTime = Date.now();
+            
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), timeout);
+                
+                const response = await fetch(`${API_BASE}/test/chat`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        message: message,
+                        use_rag: true,
+                        temperature: 0.7,
+                        max_tokens: 256,
+                        response_type: "standard"
+                    }),
+                    signal: controller.signal
+                });
+                
+                clearTimeout(timeoutId);
+                const endTime = Date.now();
+                const duration = (endTime - startTime) / 1000;
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    return {
+                        success: true,
+                        data: data,
+                        duration: duration,
+                        responseTime: endTime - startTime
+                    };
+                } else {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+            } catch (error) {
+                const endTime = Date.now();
+                const duration = (endTime - startTime) / 1000;
+                return {
+                    success: false,
+                    error: error.message,
+                    duration: duration,
+                    responseTime: endTime - startTime
+                };
+            }
+        }
+        
+        async function testSimpleQuery() {
+            const resultDiv = document.getElementById('simpleResult');
+            resultDiv.style.display = 'block';
+            resultDiv.textContent = '🔍 测试简单查询: 你好\n⏳ 正在处理...';
+            resultDiv.className = 'result loading';
+            
+            const result = await makeRequest('你好');
+            
+            if (result.success) {
+                resultDiv.textContent = `✅ 简单查询成功 (耗时: ${result.duration.toFixed(2)}秒)\n\n` +
+                    `📝 回答: ${result.data.response || '无回答内容'}\n\n` +
+                    `🔍 状态: ${result.data.status}`;
+                resultDiv.className = 'result success';
+            } else {
+                resultDiv.textContent = `❌ 查询失败 (耗时: ${result.duration.toFixed(2)}秒)\n\n` +
+                    `错误: ${result.error}`;
+                resultDiv.className = 'result error';
+            }
+        }
+        
+        async function testComplexQuery() {
+            const resultDiv = document.getElementById('complexResult');
+            resultDiv.style.display = 'block';
+            resultDiv.textContent = '🔍 测试复杂查询: 分析下万年青星河2培训资料的内容\n⏳ 正在处理...';
+            resultDiv.className = 'result loading';
+            
+            const result = await makeRequest('分析下万年青星河2培训资料的内容');
+            
+            if (result.success) {
+                resultDiv.textContent = `✅ 复杂查询成功 (耗时: ${result.duration.toFixed(2)}秒)\n\n` +
+                    `📝 回答: ${result.data.response || '无回答内容'}\n\n` +
+                    `🔍 状态: ${result.data.status}`;
+                resultDiv.className = 'result success';
+            } else {
+                resultDiv.textContent = `❌ 查询失败 (耗时: ${result.duration.toFixed(2)}秒)\n\n` +
+                    `错误: ${result.error}`;
+                resultDiv.className = 'result error';
+            }
+        }
+        
+        async function testCustomQuery() {
+            const query = document.getElementById('customQuery').value.trim();
+            if (!query) {
+                alert('请输入查询内容');
+                return;
+            }
+            
+            const resultDiv = document.getElementById('customResult');
+            resultDiv.style.display = 'block';
+            resultDiv.textContent = `🔍 测试自定义查询: ${query}\n⏳ 正在处理...`;
+            resultDiv.className = 'result loading';
+            
+            const result = await makeRequest(query);
+            
+            if (result.success) {
+                resultDiv.textContent = `✅ 自定义查询成功 (耗时: ${result.duration.toFixed(2)}秒)\n\n` +
+                    `📝 回答: ${result.data.response || '无回答内容'}\n\n` +
+                    `🔍 状态: ${result.data.status}`;
+                resultDiv.className = 'result success';
+            } else {
+                resultDiv.textContent = `❌ 查询失败 (耗时: ${result.duration.toFixed(2)}秒)\n\n` +
+                    `错误: ${result.error}`;
+                resultDiv.className = 'result error';
+            }
+        }
+        
+        async function testTimeout() {
+            const resultDiv = document.getElementById('timeoutResult');
+            resultDiv.style.display = 'block';
+            resultDiv.textContent = '🔍 测试超时设置 (60秒)\n⏳ 正在处理...';
+            resultDiv.className = 'result loading';
+            
+            const result = await makeRequest('分析下万年青星河2培训资料的内容', 60000);
+            
+            if (result.success) {
+                resultDiv.textContent = `✅ 超时测试成功 (耗时: ${result.duration.toFixed(2)}秒)\n\n` +
+                    `📝 回答: ${result.data.response || '无回答内容'}\n\n` +
+                    `🔍 状态: ${result.data.status}\n` +
+                    `⏱️ 响应时间: ${result.responseTime}ms`;
+                resultDiv.className = 'result success';
+            } else {
+                resultDiv.textContent = `❌ 超时测试失败 (耗时: ${result.duration.toFixed(2)}秒)\n\n` +
+                    `错误: ${result.error}\n` +
+                    `⏱️ 响应时间: ${result.responseTime}ms`;
+                resultDiv.className = 'result error';
+            }
+        }
+    </script>
+</body>
+</html>

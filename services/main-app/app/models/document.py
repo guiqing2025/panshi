@@ -156,6 +156,7 @@ class DocumentProcessingResult(BaseModel):
     status: DocumentStatus
     extracted_text: Optional[str] = None
     chunks: List[Dict[str, Any]] = Field(default_factory=list)
+    vector_ids: List[str] = Field(default_factory=list)
     metadata: Dict[str, Any] = Field(default_factory=dict)
     page_count: Optional[int] = None
     word_count: Optional[int] = None

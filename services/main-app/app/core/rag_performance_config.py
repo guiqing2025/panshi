@@ -26,28 +26,28 @@ class RAGPerformanceConfig(BaseModel):
                 "max_docs": 1,
                 "similarity_threshold": 0.9,
                 "max_tokens": 32,  # 极少的token
-                "timeout": 2,  # 极短超时
+                "timeout": 30,  # 增加超时时间
                 "description": "超快速回答，适合简单问题"
             },
             "quick": {
                 "max_docs": 1,
                 "similarity_threshold": 0.8,
                 "max_tokens": 64,  # 进一步减少token
-                "timeout": 3,  # 更短的超时时间
+                "timeout": 45,  # 增加超时时间
                 "description": "快速回答，适合简单问题"
             },
             "standard": {
                 "max_docs": 2,  # 减少文档数量
                 "similarity_threshold": 0.7,
                 "max_tokens": 256,
-                "timeout": 5,  # 减少超时时间
+                "timeout": 60,  # 增加超时时间
                 "description": "标准回答，适合一般问题"
             },
             "detailed": {
                 "max_docs": 5,
                 "similarity_threshold": 0.6,
-                "max_tokens": 512,
-                "timeout": 20,
+                "max_tokens": 3000,
+                "timeout": 120,
                 "description": "详细回答，适合复杂问题"
             }
         }

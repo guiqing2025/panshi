@@ -7,6 +7,7 @@ import uuid
 from app.core.security import get_current_active_user
 from app.core.config import settings
 from app.core.logging import get_logger
+from app.models.document import DocumentProcessingRequest
 
 router = APIRouter()
 logger = get_logger(__name__)
@@ -43,6 +44,8 @@ class ProcessingResult(BaseModel):
     document_id: str = Field(..., description="Document ID")
     status: str = Field(..., description="Processing status")
     extracted_text: Optional[str] = Field(default=None, description="Extracted text")
+    chunks: List[Dict[str, Any]] = Field(default_factory=list, description="Document chunks")
+    vector_ids: List[str] = Field(default_factory=list, description="Vector IDs")
     metadata: Dict[str, Any] = Field(default_factory=dict, description="Processing metadata")
     processing_time: float = Field(..., description="Processing time in seconds")
 
@@ -312,6 +315,7 @@ async def get_document(
 @router.post("/{document_id}/process", response_model=ProcessingResult)
 async def process_document(
     document_id: str,
+    processing_request: Optional[DocumentProcessingRequest] = None,
     current_user: Dict[str, Any] = Depends(get_current_active_user)
 ):
     """
@@ -321,15 +325,28 @@ async def process_document(
         from app.services.document_service import document_service
         from uuid import UUID
 
+        # Create default processing request if none provided
+        if processing_request is None:
+            from app.models.document import DocumentProcessingRequest
+            processing_request = DocumentProcessingRequest(
+                chunk_size=1000,
+                chunk_overlap=200,
+                extract_metadata=True,
+                language="auto"
+            )
+
         result = await document_service.process_document(
+            user_id=current_user["id"],
             document_id=UUID(document_id),
-            user_id=current_user["id"]
+            processing_request=processing_request
         )
         
         return ProcessingResult(
             document_id=str(result.document_id),
             status=result.status.value if hasattr(result.status, 'value') else result.status,
             extracted_text=result.extracted_text,
+            chunks=result.chunks or [],
+            vector_ids=result.vector_ids or [],
             metadata=result.metadata or {},
             processing_time=result.processing_time
         )

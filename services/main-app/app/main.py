@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 import logging
 from typing import Dict, Any
 
-from app.api.v1 import chat, knowledge, documents, auth, settings, test, audit, audit_enhanced, audit_websocket, monitoring, security_enhancement, security_testing, rag_optimization, simple_chat, reranking, multi_stage_retrieval, reranking_optimization, reranking_monitoring, rag_stage4_integration, rag_stage4_performance
+from app.api.v1 import chat, knowledge, documents, auth, settings, test, audit, audit_websocket, monitoring, security_enhancement, security_testing, rag_optimization, simple_chat, reranking, multi_stage_retrieval, reranking_optimization, reranking_monitoring, rag_stage4_integration, rag_stage4_performance
 from app.core.config import settings as app_settings
 from app.core.logging import setup_logging
 from app.middleware.error_handler import error_handler_middleware
@@ -155,7 +155,7 @@ app.include_router(documents.router, prefix="/api/v1/documents", tags=["document
 app.include_router(settings.router, prefix="/api/v1/settings", tags=["settings"])
 app.include_router(test.router, prefix="/api/v1/test", tags=["test"])
 app.include_router(audit.router, prefix="/api/v1/audit", tags=["audit"])
-app.include_router(audit_enhanced.router, prefix="/api/v1", tags=["audit-enhanced"])
+# app.include_router(audit_enhanced.router, prefix="/api/v1", tags=["audit-enhanced"])
 app.include_router(audit_websocket.router, prefix="/api/v1", tags=["audit-websocket"])
 app.include_router(monitoring.router, prefix="/api/v1", tags=["monitoring"])
 app.include_router(security_enhancement.router, prefix="/api/v1", tags=["security-enhancement"])

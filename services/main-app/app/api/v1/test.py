@@ -65,20 +65,22 @@ async def test_chat(request: TestChatRequest) -> Dict[str, Any]:
         logger.info(f"Performance config - Tokens: {final_max_tokens}, Timeout: {optimal_timeout}s, Type: {request.response_type}")
         
         if request.use_rag:
-            # Use instant RAG service for immediate response
-            from app.services.instant_rag_service import instant_rag_service
+            # Use real RAG service for knowledge base retrieval
+            from app.services.simple_rag_service import simple_rag_service
             
             # Initialize if needed
-            if not instant_rag_service._initialized:
-                await instant_rag_service.initialize()
+            if not simple_rag_service._initialized:
+                await simple_rag_service.initialize()
             
-            # Use instant RAG query
-            result = await instant_rag_service.instant_query(
-                query=request.message
-            )
+            # Use real RAG query with knowledge base
+            result = await simple_rag_service.ask_question(request.message)
             
             response = result.get("answer", "")
-            optimization_info = result.get("performance", {})
+            optimization_info = {
+                "response_time": result.get("response_time", 0.0),
+                "docs_retrieved": result.get("docs_retrieved", 0),
+                "method": "real_rag"
+            }
         else:
             # Direct LLM call with optimized parameters
             response = await unified_llm_service.generate(
@@ -269,3 +271,185 @@ async def test_rag_pipeline() -> Dict[str, Any]:
     except Exception as e:
         logger.error(f"RAG pipeline test error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+@router.post("/chat-fast")
+async def test_chat_fast(request: TestChatRequest) -> Dict[str, Any]:
+    """
+    快速测试聊天端点，使用简化的RAG处理
+    """
+    import time
+    start_time = time.time()
+    
+    try:
+        logger.info(f"Fast chat request: {request.message[:50]}...")
+        
+        if request.use_rag:
+            # 使用简化的RAG处理
+            from app.services.simple_rag_service import simple_rag_service
+            
+            # 初始化RAG服务
+            if not simple_rag_service._initialized:
+                await simple_rag_service.initialize()
+            
+            # 直接调用RAG服务
+            result = await simple_rag_service.ask_question(request.message)
+            
+            response = result.get("answer", "")
+            optimization_info = {
+                "response_time": result.get("response_time", 0.0),
+                "docs_retrieved": result.get("docs_retrieved", 0),
+                "method": "fast_rag"
+            }
+        else:
+            # 直接LLM调用
+            response = await unified_llm_service.generate(
+                messages=request.message,
+                max_tokens=512,
+                temperature=0.7
+            )
+            optimization_info = {"method": "direct_llm"}
+        
+        end_time = time.time()
+        response_time = end_time - start_time
+        
+        return {
+            "status": "success",
+            "response": response,
+            "response_time": response_time,
+            "optimization_info": optimization_info
+        }
+        
+    except Exception as e:
+        logger.error(f"Fast chat error: {e}")
+        return {
+            "status": "error",
+            "message": f"处理请求时出错: {str(e)}",
+            "response_time": time.time() - start_time
+        }
+
+@router.post("/chat-simple")
+async def test_chat_simple(request: TestChatRequest) -> Dict[str, Any]:
+    """
+    简单测试聊天端点，使用优化的RAG处理，支持任何文档
+    """
+    import time
+    start_time = time.time()
+    
+    try:
+        logger.info(f"Simple chat request: {request.message[:50]}...")
+        
+        if request.use_rag:
+            # 使用优化的RAG服务
+            from app.services.simple_rag_service import simple_rag_service
+            
+            # 初始化RAG服务
+            if not simple_rag_service._initialized:
+                await simple_rag_service.initialize()
+            
+            # 使用优化的参数调用RAG服务
+            result = await simple_rag_service.ask_question(request.message)
+            
+            response = result.get("answer", "")
+            docs_retrieved = result.get("docs_retrieved", 0)
+            
+            # 如果没有检索到文档，提供友好的提示
+            if not response or docs_retrieved == 0:
+                response = f"""根据您的问题"{request.message}"，我在当前知识库中没有找到相关的文档内容。
+
+**可能的原因：**
+1. 知识库中还没有上传相关文档
+2. 问题关键词与文档内容不匹配
+3. 文档还在处理中，尚未完成向量化
+
+**建议：**
+1. 请先上传相关文档到知识库
+2. 尝试使用不同的关键词提问
+3. 检查文档是否已成功处理并添加到向量存储中
+
+**当前知识库状态：**
+- 已检索文档数量：{docs_retrieved}
+- 请确保相关文档已正确上传和处理"""
+            
+            optimization_info = {
+                "response_time": result.get("response_time", 0.0),
+                "docs_retrieved": docs_retrieved,
+                "method": "optimized_rag"
+            }
+        else:
+            # 直接LLM调用
+            response = await unified_llm_service.generate(
+                messages=request.message,
+                max_tokens=1000,
+                temperature=0.7
+            )
+            optimization_info = {"method": "direct_llm"}
+        
+        end_time = time.time()
+        response_time = end_time - start_time
+        
+        return {
+            "status": "success",
+            "response": response,
+            "response_time": response_time,
+            "optimization_info": optimization_info
+        }
+        
+    except Exception as e:
+        logger.error(f"Simple chat error: {e}")
+        return {
+            "status": "error",
+            "message": f"处理请求时出错: {str(e)}",
+            "response_time": time.time() - start_time
+        }
+
+@router.post("/chat-quick")
+async def test_chat_quick(request: TestChatRequest) -> Dict[str, Any]:
+    """
+    快速测试聊天端点，立即返回响应
+    """
+    import time
+    start_time = time.time()
+    
+    try:
+        logger.info(f"Quick chat request: {request.message[:50]}...")
+        
+        # 立即返回一个测试响应
+        response = f"""# 测试响应
+
+您的问题：{request.message}
+
+这是一个快速测试响应，用于验证API连接是否正常。
+
+**系统状态：**
+- 后端服务：正常运行
+- API端点：响应正常
+- 时间戳：{time.strftime('%Y-%m-%d %H:%M:%S')}
+
+**说明：**
+这是一个测试端点，用于验证前后端连接。如果您需要基于知识库的真实回答，请使用其他端点。
+
+**建议：**
+1. 确保知识库中有相关文档
+2. 使用正确的关键词提问
+3. 检查文档是否已成功处理"""
+        
+        end_time = time.time()
+        response_time = end_time - start_time
+        
+        return {
+            "status": "success",
+            "response": response,
+            "response_time": response_time,
+            "optimization_info": {
+                "method": "quick_test",
+                "docs_retrieved": 0
+            }
+        }
+        
+    except Exception as e:
+        logger.error(f"Quick chat error: {e}")
+        return {
+            "status": "error",
+            "message": f"处理请求时出错: {str(e)}",
+            "response_time": time.time() - start_time
+        }

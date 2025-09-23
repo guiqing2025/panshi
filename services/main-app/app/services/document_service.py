@@ -385,6 +385,7 @@ class DocumentService:
                 doc.processed_at = datetime.utcnow()
                 
                 # Create chunks for vector storage
+                chunks = []
                 if doc.extracted_text and processing_request:
                     chunks = await self._create_chunks(
                         doc.extracted_text,
@@ -412,7 +413,8 @@ class DocumentService:
                     document_id=document_id,
                     status=doc.status,
                     extracted_text=doc.extracted_text,
-                    chunks=chunks if processing_request else [],
+                    chunks=chunks,
+                    vector_ids=doc.vector_ids or [],
                     metadata=doc.metadata,
                     page_count=doc.page_count,
                     word_count=doc.word_count,
@@ -442,20 +444,36 @@ class DocumentService:
     ) -> List[Dict[str, Any]]:
         """Create text chunks for vector storage"""
         chunks = []
-        words = text.split()
         
-        for i in range(0, len(words), chunk_size - chunk_overlap):
-            chunk_words = words[i:i + chunk_size]
-            chunk_text = ' '.join(chunk_words)
+        # Use character-based chunking instead of word-based
+        start = 0
+        while start < len(text):
+            end = start + chunk_size
+            chunk_text = text[start:end]
+            
+            # If this is not the last chunk, try to break at a sentence boundary
+            if end < len(text):
+                # Look for sentence endings within the last 100 characters
+                for i in range(len(chunk_text) - 1, max(0, len(chunk_text) - 100), -1):
+                    if chunk_text[i] in '.!?。！？':
+                        chunk_text = chunk_text[:i + 1]
+                        end = start + i + 1
+                        break
             
             chunks.append({
-                'text': chunk_text,
+                'text': chunk_text.strip(),
                 'metadata': {
-                    'start_index': i,
-                    'end_index': min(i + chunk_size, len(words)),
-                    'word_count': len(chunk_words)
+                    'start_index': start,
+                    'end_index': end,
+                    'char_count': len(chunk_text),
+                    'word_count': len(chunk_text.split())
                 }
             })
+            
+            # Move start position with overlap
+            start = end - chunk_overlap
+            if start >= len(text):
+                break
         
         return chunks
     

@@ -67,7 +67,7 @@ class Settings(BaseSettings):
     LLM_API_KEY: Optional[str] = Field(default="123456", env="LLM_API_KEY")  # VLLM API key
     LLM_BASE_URL: Optional[str] = Field(default="http://localhost:8001/v1", env="LLM_BASE_URL")
     LLM_TEMPERATURE: float = Field(default=0.7, env="LLM_TEMPERATURE")
-    LLM_MAX_TOKENS: int = Field(default=4096, env="LLM_MAX_TOKENS")
+    LLM_MAX_TOKENS: int = Field(default=8192, env="LLM_MAX_TOKENS")
     LLM_TIMEOUT: int = Field(default=60, env="LLM_TIMEOUT")
     LLM_CONTEXT_LENGTH: int = Field(default=32768, env="LLM_CONTEXT_LENGTH")
     

@@ -107,8 +107,11 @@ class ComplianceRAGChain:
         self.conversational_chain = None
         
         if self.vector_store:
+            logger.info("Setting up retriever and chains with vector store")
             self._setup_retriever()
             self._setup_chains()
+        else:
+            logger.warning("No vector store provided, RAG chain will not be functional")
     
     def _get_unified_llm_service(self):
         """Get the UnifiedLLMService instance"""
@@ -134,16 +137,45 @@ class ComplianceRAGChain:
     
     def _create_unified_llm_wrapper(self):
         """Create a wrapper for UnifiedLLMService to work with LangChain"""
-        class UnifiedLLMWrapper:
-            def __init__(self, llm_service):
-                self.llm_service = llm_service
-                self.model_name = "vllm"
-                self.temperature = 0.7
-                self.max_tokens = 2048
-                self.streaming = True
+        from langchain_core.language_models.base import BaseLanguageModel
+        from langchain_core.messages import AIMessage
+        from langchain_core.callbacks.manager import CallbackManagerForLLMRun
+        from typing import Any, List, Optional, Dict
+        
+        class UnifiedLLMWrapper(BaseLanguageModel):
+            llm_service: Any
+            model_name: str = "vllm"
+            temperature: float = 0.7
+            max_tokens: int = 2048
+            streaming: bool = True
             
-            async def ainvoke(self, messages, **kwargs):
-                """Async invoke method for LangChain compatibility"""
+            def __init__(self, llm_service, **kwargs):
+                super().__init__(**kwargs)
+                self.llm_service = llm_service
+            
+            @property
+            def _llm_type(self) -> str:
+                return "unified_llm"
+            
+            def _generate(
+                self,
+                messages: List[Any],
+                stop: Optional[List[str]] = None,
+                run_manager: Optional[CallbackManagerForLLMRun] = None,
+                **kwargs: Any,
+            ) -> Any:
+                """Generate response synchronously"""
+                import asyncio
+                return asyncio.run(self._agenerate(messages, stop, run_manager, **kwargs))
+            
+            async def _agenerate(
+                self,
+                messages: List[Any],
+                stop: Optional[List[str]] = None,
+                run_manager: Optional[CallbackManagerForLLMRun] = None,
+                **kwargs: Any,
+            ) -> Any:
+                """Generate response asynchronously"""
                 # Convert LangChain messages to string
                 if isinstance(messages, list):
                     content = ""
@@ -159,15 +191,45 @@ class ComplianceRAGChain:
                 response = await self.llm_service.generate(content, max_tokens=self.max_tokens)
                 
                 # Return in LangChain format
-                from langchain_core.messages import AIMessage
-                return AIMessage(content=response)
+                from langchain_core.outputs import LLMResult, Generation
+                return LLMResult(generations=[[Generation(text=response)]])
+            
+            async def ainvoke(self, messages, **kwargs):
+                """Async invoke method for LangChain compatibility"""
+                result = await self._agenerate(messages, **kwargs)
+                return result.generations[0][0].text
             
             def invoke(self, messages, **kwargs):
                 """Sync invoke method for LangChain compatibility"""
                 import asyncio
                 return asyncio.run(self.ainvoke(messages, **kwargs))
+            
+            # Implement required abstract methods
+            def generate_prompt(self, prompts, **kwargs):
+                """Generate prompt method"""
+                return self.invoke(prompts, **kwargs)
+            
+            async def agenerate_prompt(self, prompts, **kwargs):
+                """Async generate prompt method"""
+                return await self.ainvoke(prompts, **kwargs)
+            
+            def predict(self, text, **kwargs):
+                """Predict method"""
+                return self.invoke(text, **kwargs)
+            
+            async def apredict(self, text, **kwargs):
+                """Async predict method"""
+                return await self.ainvoke(text, **kwargs)
+            
+            def predict_messages(self, messages, **kwargs):
+                """Predict messages method"""
+                return self.invoke(messages, **kwargs)
+            
+            async def apredict_messages(self, messages, **kwargs):
+                """Async predict messages method"""
+                return await self.ainvoke(messages, **kwargs)
         
-        return UnifiedLLMWrapper(self.llm_service)
+        return UnifiedLLMWrapper(llm_service=self.llm_service)
     
     def _create_default_llm(self):
         """Create default LLM instance"""
@@ -452,6 +514,14 @@ class ComplianceRAGChain:
     def _create_qa_chain(self):
         """Create basic QA chain"""
         try:
+            if not self.llm:
+                logger.error("LLM not available for QA chain creation")
+                return None
+                
+            if not self.retriever:
+                logger.error("Retriever not available for QA chain creation")
+                return None
+                
             qa_prompt = ChatPromptTemplate.from_messages([
                 ("system", COMPLIANCE_SYSTEM_PROMPT),
                 ("human", COMPLIANCE_QA_PROMPT)
@@ -469,9 +539,10 @@ class ComplianceRAGChain:
                 document_chain
             )
             
+            logger.info("QA chain created successfully")
             return retrieval_chain
         except Exception as e:
-            logger.warning(f"QA chain creation failed: {e}")
+            logger.error(f"QA chain creation failed: {e}", exc_info=True)
             return None
     
     def _create_conversational_chain(self):
@@ -554,6 +625,9 @@ class ComplianceRAGChain:
                     )
             else:
                 # Use simple QA chain
+                if not self.qa_chain:
+                    raise ValueError("QA chain not initialized. Please check RAG chain setup.")
+                    
                 if stream:
                     # Streaming without history
                     response = await self.qa_chain.astream(

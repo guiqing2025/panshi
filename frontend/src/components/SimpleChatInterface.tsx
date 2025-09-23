@@ -24,6 +24,7 @@ interface Message {
   role: 'user' | 'assistant';
   content: string;
   timestamp: Date;
+  isProcessing?: boolean;
 }
 
 const ChatContainer = styled(Box)(({ theme }) => ({
@@ -139,76 +140,144 @@ const SimpleChatInterface: React.FC = () => {
     };
 
     setMessages(prev => [...prev, assistantMessage]);
+    
+    // 添加处理中的消息
+    const processingMessage = {
+      id: `processing-${Date.now()}`,
+      role: 'assistant' as const,
+      content: '正在分析您的查询，这可能需要一些时间，请耐心等待...',
+      timestamp: new Date(),
+      isProcessing: true
+    };
+    setMessages(prev => [...prev, processingMessage]);
 
     try {
-      const response = await fetch('http://localhost:8888/api/v1/test/chat', {
+            const response = await fetch('http://localhost:8888/api/v1/chat/stream', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('auth_token')}`
         },
         body: JSON.stringify({
-          message: inputValue,
-          use_rag: true, // 启用RAG模式，使用即时RAG服务
-          temperature: 0.7, // 使用固定温度值，确保回答的专业性
-          max_tokens: 256, // 增加token数量，确保完整回答
-          response_type: "ultra_fast", // 使用超快速模式，极速响应
+          messages: [
+            {
+              role: 'user',
+              content: inputValue
+            }
+          ],
+          stream: true,
+          use_knowledge_base: true,
+          max_tokens: 8192,
+          temperature: 0.7
         }),
-        signal: AbortSignal.timeout(15000), // 设置15秒超时，确保完整回答
+        signal: AbortSignal.timeout(180000), // 设置180秒超时，确保完整回答
       });
 
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
 
-      const data = await response.json();
-      console.log('API Response:', data); // 添加调试日志
+      // 处理流式响应
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+      let content = '';
       
-      let content = '抱歉，我无法生成回复。';
-      if (data.status === 'success' && data.response) {
-        // 检查response是否是对象，如果是则获取content字段
-        if (typeof data.response === 'object' && data.response.content) {
-          content = typeof data.response.content === 'string' ? data.response.content : String(data.response.content);
-        } else if (typeof data.response === 'string') {
-          content = data.response;
-        } else {
-          content = String(data.response);
+      if (!reader) {
+        throw new Error('无法读取响应流');
+      }
+
+      // 移除处理中的消息
+      setMessages(prev => prev.filter(msg => !msg.isProcessing));
+
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          
+          const chunk = decoder.decode(value, { stream: true });
+          const lines = chunk.split('\n');
+          
+          for (const line of lines) {
+            if (line.startsWith('data: ')) {
+              const data = line.slice(6);
+              if (data && data !== '[DONE]') {
+                // 解码Unicode转义序列
+                let decodedData = data;
+                try {
+                  // 处理Unicode转义序列
+                  decodedData = data.replace(/\\u([0-9a-fA-F]{4})/g, (match, hex) => {
+                    return String.fromCharCode(parseInt(hex, 16));
+                  });
+                } catch (e) {
+                  console.warn('Failed to decode Unicode:', e);
+                }
+                
+                // 过滤掉<think>标签内容
+                if (decodedData.includes('<think>')) {
+                  // 跳过<think>标签开始
+                  const thinkStart = decodedData.indexOf('<think>');
+                  if (thinkStart !== -1) {
+                    decodedData = decodedData.substring(0, thinkStart);
+                  }
+                } else if (decodedData.includes('</think>')) {
+                  // 跳过</think>标签结束
+                  const thinkEnd = decodedData.indexOf('</think>');
+                  if (thinkEnd !== -1) {
+                    decodedData = decodedData.substring(thinkEnd + 8);
+                  }
+                } else if (content.includes('<think>') && !content.includes('</think>')) {
+                  // 如果正在<think>标签内，跳过这部分内容
+                  return;
+                }
+                
+                // 只添加非空内容
+                if (decodedData.trim()) {
+                  content += decodedData;
+                  // 实时更新消息内容
+                  setMessages(prev =>
+                    prev.map(msg =>
+                      msg.id === assistantMessageId
+                        ? { ...msg, content: content }
+                        : msg
+                    )
+                  );
+                }
+              }
+            }
+          }
         }
-      } else if (data.message) {
-        content = typeof data.message === 'string' ? data.message : String(data.message);
-      } else {
-        console.error('Unexpected API response format:', data);
+      } finally {
+        reader.releaseLock();
+      }
+
+      // 如果没有收到任何内容，显示默认消息
+      if (!content.trim()) {
         content = '抱歉，我无法生成有效的回复。请检查LLM服务状态。';
-      }
-
-      // 确保content是字符串类型
-      if (typeof content !== 'string') {
-        content = String(content);
-      }
-
-      // 模拟打字效果
-      const words = content.split('');
-      for (let i = 0; i <= words.length; i++) {
-        const partialContent = words.slice(0, i).join('');
         setMessages(prev =>
           prev.map(msg =>
             msg.id === assistantMessageId
-              ? { ...msg, content: partialContent }
+              ? { ...msg, content: content }
               : msg
           )
         );
-        await new Promise(resolve => setTimeout(resolve, 20));
       }
     } catch (error) {
       console.error('Error sending message:', error);
+      
+      // 移除处理中的消息
+      setMessages(prev => prev.filter(msg => !msg.isProcessing));
+      
       let errorMessage = '抱歉，发送消息时出现错误。请检查网络连接或稍后重试。';
       
       if (error instanceof Error) {
-        if (error.name === 'AbortError' || error.message.includes('timeout')) {
-          errorMessage = '请求超时，请稍后重试。如果问题持续，请尝试简化您的问题。';
+        if (error.name === 'AbortError' || error.message.includes('timeout') || error.message.includes('timed out')) {
+          errorMessage = '请求超时，RAG处理需要较长时间。请耐心等待或尝试简化您的问题。';
         } else if (error.message.includes('Failed to fetch')) {
           errorMessage = '网络连接失败，请检查网络连接或稍后重试。';
         } else if (error.message.includes('HTTP error')) {
           errorMessage = '服务器错误，请稍后重试。';
+        } else if (error.message.includes('DOMException')) {
+          errorMessage = '请求被中断，可能是网络问题。请重试。';
         }
       }
       
@@ -266,7 +335,7 @@ const SimpleChatInterface: React.FC = () => {
                       </Typography>
                     ),
                     p: ({ children }) => (
-                      <Typography variant="body1" sx={{ mb: 1, lineHeight: 1.6, color: 'inherit' }}>
+                      <Typography variant="body1" sx={{ mb: 1.5, lineHeight: 1.8, color: 'inherit', textAlign: 'justify' }}>
                         {children}
                       </Typography>
                     ),
@@ -306,6 +375,70 @@ const SimpleChatInterface: React.FC = () => {
                         <code className={className}>{children}</code>
                       );
                     },
+                    table: ({ children }) => (
+                      <Box 
+                        component="table" 
+                        sx={{ 
+                          width: '100%', 
+                          borderCollapse: 'collapse', 
+                          mb: 2,
+                          border: '1px solid rgba(0,0,0,0.1)',
+                          borderRadius: '4px',
+                          overflow: 'hidden'
+                        }}
+                      >
+                        {children}
+                      </Box>
+                    ),
+                    thead: ({ children }) => (
+                      <Box component="thead" sx={{ backgroundColor: 'rgba(0,0,0,0.05)' }}>
+                        {children}
+                      </Box>
+                    ),
+                    tbody: ({ children }) => (
+                      <Box component="tbody">
+                        {children}
+                      </Box>
+                    ),
+                    tr: ({ children }) => (
+                      <Box 
+                        component="tr" 
+                        sx={{ 
+                          '&:nth-of-type(even)': { backgroundColor: 'rgba(0,0,0,0.02)' },
+                          '&:hover': { backgroundColor: 'rgba(0,0,0,0.05)' }
+                        }}
+                      >
+                        {children}
+                      </Box>
+                    ),
+                    th: ({ children }) => (
+                      <Box 
+                        component="th" 
+                        sx={{ 
+                          padding: '8px 12px', 
+                          textAlign: 'left', 
+                          fontWeight: 'bold',
+                          borderBottom: '2px solid rgba(0,0,0,0.1)',
+                          borderRight: '1px solid rgba(0,0,0,0.1)',
+                          fontSize: '0.9em'
+                        }}
+                      >
+                        {children}
+                      </Box>
+                    ),
+                    td: ({ children }) => (
+                      <Box 
+                        component="td" 
+                        sx={{ 
+                          padding: '8px 12px', 
+                          borderBottom: '1px solid rgba(0,0,0,0.1)',
+                          borderRight: '1px solid rgba(0,0,0,0.1)',
+                          fontSize: '0.9em'
+                        }}
+                      >
+                        {children}
+                      </Box>
+                    ),
                     blockquote: ({ children }) => (
                       <Box 
                         component="blockquote" 

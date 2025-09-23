@@ -183,7 +183,13 @@ class OpenAICompatibleProvider(BaseLLMProvider):
                         try:
                             chunk = json.loads(chunk_data)
                             if chunk["choices"][0].get("delta", {}).get("content"):
-                                yield chunk["choices"][0]["delta"]["content"]
+                                content = chunk["choices"][0]["delta"]["content"]
+                                # 确保内容正确编码，避免Unicode转义序列
+                                if isinstance(content, str):
+                                    # 直接返回字符串内容，不需要额外处理
+                                    yield content
+                                else:
+                                    yield str(content)
                         except json.JSONDecodeError:
                             continue
 

@@ -26,7 +26,7 @@ class ChatRequest(BaseModel):
     conversation_id: Optional[str] = Field(default=None, description="Conversation ID for context")
     model: Optional[str] = Field(default=None, description="Model to use for generation")
     temperature: Optional[float] = Field(default=0.7, ge=0, le=2, description="Temperature for generation")
-    max_tokens: Optional[int] = Field(default=None, ge=1, le=32000, description="Maximum tokens to generate")
+    max_tokens: Optional[int] = Field(default=8192, ge=1, le=32000, description="Maximum tokens to generate")
     stream: bool = Field(default=False, description="Enable streaming response")
     use_knowledge_base: bool = Field(default=True, description="Use knowledge base for context")
     knowledge_base_id: Optional[str] = Field(default=None, description="Specific knowledge base to use")
@@ -121,9 +121,12 @@ async def chat_stream(
                     use_knowledge_base=request.use_knowledge_base,
                     knowledge_base_id=request.knowledge_base_id
                 ):
-                    # Format as Server-Sent Events
-                    data = json.dumps(chunk)
-                    yield f"data: {data}\n\n"
+                    # Format as Server-Sent Events - 直接发送字符串内容，不进行JSON序列化
+                    if isinstance(chunk, str):
+                        yield f"data: {chunk}\n\n"
+                    else:
+                        # 如果是其他类型，转换为字符串
+                        yield f"data: {str(chunk)}\n\n"
             except Exception as e:
                 error_data = json.dumps({"error": str(e)})
                 yield f"data: {error_data}\n\n"

@@ -7,7 +7,7 @@ from typing import Dict, Any, Optional
 from fastapi import APIRouter, HTTPException, Depends, Query
 from pydantic import BaseModel, Field
 
-from app.services.reranking_optimizer import reranking_optimizer, RerankingConfig, PerformanceMetrics
+from app.services.reranking_optimizer import reranking_optimizer, OptimizationConfig, PerformanceMetrics
 from app.core.auth import get_current_user
 
 logger = logging.getLogger(__name__)

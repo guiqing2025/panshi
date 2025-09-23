@@ -40,7 +40,7 @@ export const apiMiddleware: Middleware<{}, RootState> =
       onError,
       transformResponse,
       retries = 0,
-      timeout = 30000,
+      timeout = 60000,
     } = action.meta.api;
 
     // Get auth token from state

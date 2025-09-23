@@ -13,13 +13,13 @@ class PerformanceConfig(BaseModel):
     QUICK_RESPONSE_TOKENS: int = Field(default=128, description="Quick response token limit")
     STANDARD_RESPONSE_TOKENS: int = Field(default=256, description="Standard response token limit")
     DETAILED_RESPONSE_TOKENS: int = Field(default=512, description="Detailed response token limit")
-    MAX_RESPONSE_TOKENS: int = Field(default=1024, description="Maximum response token limit")
+    MAX_RESPONSE_TOKENS: int = Field(default=4096, description="Maximum response token limit")
     
-    # Timeout settings (in seconds) - more aggressive
-    QUICK_TIMEOUT: int = Field(default=10, description="Quick response timeout")
-    STANDARD_TIMEOUT: int = Field(default=20, description="Standard response timeout")
-    DETAILED_TIMEOUT: int = Field(default=40, description="Detailed response timeout")
-    MAX_TIMEOUT: int = Field(default=80, description="Maximum timeout")
+    # Timeout settings (in seconds) - increased for RAG processing
+    QUICK_TIMEOUT: int = Field(default=30, description="Quick response timeout")
+    STANDARD_TIMEOUT: int = Field(default=60, description="Standard response timeout")
+    DETAILED_TIMEOUT: int = Field(default=120, description="Detailed response timeout")
+    MAX_TIMEOUT: int = Field(default=180, description="Maximum timeout")
     
     # VLLM specific optimizations
     VLLM_TEMPERATURE: float = Field(default=0.7, description="VLLM temperature")
@@ -32,25 +32,25 @@ class PerformanceConfig(BaseModel):
         default={
             "quick": {
                 "max_tokens": 128,
-                "timeout": 10,
+                "timeout": 30,
                 "temperature": 0.7,
                 "description": "快速回答，适合简单问题"
             },
             "standard": {
                 "max_tokens": 256,
-                "timeout": 20,
+                "timeout": 60,
                 "temperature": 0.7,
                 "description": "标准回答，适合一般问题"
             },
             "detailed": {
                 "max_tokens": 512,
-                "timeout": 40,
+                "timeout": 120,
                 "temperature": 0.7,
                 "description": "详细回答，适合复杂问题"
             },
             "analysis": {
-                "max_tokens": 1024,
-                "timeout": 80,
+                "max_tokens": 3000,
+                "timeout": 180,
                 "temperature": 0.7,
                 "description": "深度分析，适合专业问题"
             }

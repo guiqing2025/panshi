@@ -21,17 +21,19 @@ class ChatService:
     def _initialize_chain(self):
         """Initialize the RAG chain"""
         try:
-            # Import vector store service
-            from app.services.vector_store import vector_store_service
+            # Use simple RAG service instead of complex RAG chain
+            from app.services.simple_rag_service import simple_rag_service
             
-            # Initialize RAG chain with vector store
-            self.rag_chain = ComplianceRAGChain(
-                vector_store=vector_store_service.vector_store
-            )
-            logger.info("RAG chain initialized successfully with vector store")
+            # Check if simple RAG service is available
+            if simple_rag_service and hasattr(simple_rag_service, 'vector_store'):
+                self.rag_chain = simple_rag_service
+                logger.info("RAG chain initialized successfully with simple RAG service")
+            else:
+                logger.warning("Simple RAG service not available, RAG chain not initialized")
+                self.rag_chain = None
         except Exception as e:
-            logger.error(f"Failed to initialize RAG chain: {e}")
-            # Continue without RAG chain for now
+            logger.error(f"Failed to initialize RAG chain: {e}", exc_info=True)
+            self.rag_chain = None
     
     async def process_message(
         self,
@@ -58,10 +60,8 @@ class ChatService:
                 }
             
             # Process message through RAG chain
-            # Use ainvoke for async processing
-            result = await self.rag_chain.ainvoke(
-                {"query": message}
-            )
+            # Use simple RAG service
+            result = await self.rag_chain.ask_question(message)
             
             return {
                 "response": result.get("answer", ""),
@@ -96,11 +96,18 @@ class ChatService:
                 return
             
             # Stream response from RAG chain
-            async for chunk in self.rag_chain.astream(
-                query=message,
-                session_id=session_id
-            ):
+            # Use simple RAG service (non-streaming, but we'll simulate streaming)
+            result = await self.rag_chain.ask_question(message)
+            response = result.get("answer", "")
+            
+            # Simulate streaming by yielding chunks
+            chunk_size = 50
+            for i in range(0, len(response), chunk_size):
+                chunk = response[i:i + chunk_size]
                 yield chunk
+                # Small delay to simulate streaming
+                import asyncio
+                await asyncio.sleep(0.01)
                 
         except Exception as e:
             logger.error(f"Error streaming response: {e}")
@@ -187,9 +194,14 @@ class ChatService:
                 }
 
             # Use RAG chain for knowledge-based response
-            result = await self.rag_chain.ainvoke(
-                {"query": user_message}
-            )
+            if hasattr(self.rag_chain, 'ainvoke'):
+                # 使用LangChain的ainvoke方法
+                result = await self.rag_chain.ainvoke(
+                    {"query": user_message}
+                )
+            else:
+                # 使用SimpleRAGService的ask_question方法
+                result = await self.rag_chain.ask_question(user_message)
 
             return {
                 "message": {
@@ -270,7 +282,7 @@ class ChatService:
                         })
 
                 # Stream response from LLM
-                async for chunk in unified_llm_service.stream(
+                async for chunk in unified_llm_service.stream_generate(
                     messages=formatted_messages,
                     model=model,
                     temperature=temperature,
@@ -279,11 +291,40 @@ class ChatService:
                     yield chunk
             else:
                 # Stream from RAG chain
-                async for chunk in self.rag_chain.astream(
-                    query=user_message,
-                    session_id=conversation_id
-                ):
-                    yield chunk
+                if self.rag_chain:
+                    async for chunk in self.rag_chain.astream(
+                        query=user_message,
+                        session_id=conversation_id
+                    ):
+                        yield chunk
+                else:
+                    # Fallback to direct LLM streaming if RAG chain is not available
+                    from app.services.llm_service_enhanced import unified_llm_service
+                    
+                    # Format messages for LLM
+                    formatted_messages = []
+                    for msg in messages:
+                        if hasattr(msg, 'role') and hasattr(msg, 'content'):
+                            # ChatMessage object
+                            formatted_messages.append({
+                                "role": msg.role,
+                                "content": msg.content
+                            })
+                        else:
+                            # Dictionary
+                            formatted_messages.append({
+                                "role": msg.get("role", "user"),
+                                "content": msg.get("content", "")
+                            })
+                    
+                    # Stream response from LLM
+                    async for chunk in unified_llm_service.stream_generate(
+                        messages=formatted_messages,
+                        model=model,
+                        temperature=temperature,
+                        max_tokens=max_tokens
+                    ):
+                        yield chunk
 
         except Exception as e:
             logger.error(f"Error streaming chat: {e}", exc_info=True)
