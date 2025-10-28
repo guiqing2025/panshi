@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DOCX预览功能最终测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .success {
+            background-color: #d4edda;
+            border-color: #c3e6cb;
+        }
+        .error {
+            background-color: #f8d7da;
+            border-color: #f5c6cb;
+        }
+        .warning {
+            background-color: #fff3cd;
+            border-color: #ffeaa7;
+        }
+        .info {
+            background-color: #d1ecf1;
+            border-color: #bee5eb;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        button:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+        }
+        .result {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 4px;
+            white-space: pre-wrap;
+        }
+        .step {
+            margin: 10px 0;
+            padding: 10px;
+            background-color: #f8f9fa;
+            border-left: 4px solid #007bff;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 DOCX预览功能最终测试</h1>
+        <p>这个页面用于测试DOCX文档预览功能是否正常工作。</p>
+        
+        <div class="test-section info">
+            <h3>📋 测试步骤</h3>
+            <div class="step">
+                <strong>步骤1:</strong> 检查前端服务是否运行 (http://localhost:5173)
+            </div>
+            <div class="step">
+                <strong>步骤2:</strong> 检查后端服务是否运行 (http://localhost:8888)
+            </div>
+            <div class="step">
+                <strong>步骤3:</strong> 登录系统获取认证token
+            </div>
+            <div class="step">
+                <strong>步骤4:</strong> 获取文档列表
+            </div>
+            <div class="step">
+                <strong>步骤5:</strong> 测试DOCX文档内容获取
+            </div>
+            <div class="step">
+                <strong>步骤6:</strong> 访问前端页面测试预览功能
+            </div>
+        </div>
+
+        <div class="test-section">
+            <h3>🔍 服务状态检查</h3>
+            <button onclick="checkServices()">检查服务状态</button>
+            <div id="serviceStatus" class="result"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>🔐 认证测试</h3>
+            <button onclick="testAuth()">测试登录</button>
+            <div id="authResult" class="result"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>📄 文档列表测试</h3>
+            <button onclick="testDocuments()">获取文档列表</button>
+            <div id="documentsResult" class="result"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>📖 DOCX内容测试</h3>
+            <button onclick="testDocxContent()">测试DOCX内容获取</button>
+            <div id="docxResult" class="result"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>🌐 前端访问测试</h3>
+            <button onclick="openFrontend()">打开前端页面</button>
+            <div id="frontendResult" class="result"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>📊 测试总结</h3>
+            <div id="testSummary" class="result"></div>
+        </div>
+    </div>
+
+    <script>
+        let authToken = null;
+        let documents = [];
+
+        async function checkServices() {
+            const result = document.getElementById('serviceStatus');
+            result.innerHTML = '检查中...';
+            
+            try {
+                // 检查前端服务
+                const frontendResponse = await fetch('http://localhost:5173');
+                const frontendStatus = frontendResponse.ok ? '✅ 前端服务正常' : '❌ 前端服务异常';
+                
+                // 检查后端服务
+                const backendResponse = await fetch('http://localhost:8888/health');
+                const backendStatus = backendResponse.ok ? '✅ 后端服务正常' : '❌ 后端服务异常';
+                
+                result.innerHTML = `${frontendStatus}\n${backendStatus}`;
+                result.className = 'result success';
+            } catch (error) {
+                result.innerHTML = `❌ 服务检查失败: ${error.message}`;
+                result.className = 'result error';
+            }
+        }
+
+        async function testAuth() {
+            const result = document.getElementById('authResult');
+            result.innerHTML = '登录中...';
+            
+            try {
+                const response = await fetch('http://localhost:8888/api/v1/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                    },
+                    body: 'username=test@example.com&password=testpassword123'
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    authToken = data.access_token;
+                    result.innerHTML = '✅ 登录成功\nToken: ' + authToken.substring(0, 50) + '...';
+                    result.className = 'result success';
+                } else {
+                    result.innerHTML = '❌ 登录失败: ' + response.status;
+                    result.className = 'result error';
+                }
+            } catch (error) {
+                result.innerHTML = '❌ 登录失败: ' + error.message;
+                result.className = 'result error';
+            }
+        }
+
+        async function testDocuments() {
+            const result = document.getElementById('documentsResult');
+            result.innerHTML = '获取文档列表中...';
+            
+            if (!authToken) {
+                result.innerHTML = '❌ 请先登录';
+                result.className = 'result error';
+                return;
+            }
+            
+            try {
+                const response = await fetch('http://localhost:8888/api/v1/documents/', {
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                if (response.ok) {
+                    documents = await response.json();
+                    result.innerHTML = `✅ 获取文档列表成功\n文档数量: ${documents.length}\n${documents.map(doc => `- ${doc.name} (${doc.type})`).join('\n')}`;
+                    result.className = 'result success';
+                } else {
+                    result.innerHTML = '❌ 获取文档列表失败: ' + response.status;
+                    result.className = 'result error';
+                }
+            } catch (error) {
+                result.innerHTML = '❌ 获取文档列表失败: ' + error.message;
+                result.className = 'result error';
+            }
+        }
+
+        async function testDocxContent() {
+            const result = document.getElementById('docxResult');
+            result.innerHTML = '测试DOCX内容获取中...';
+            
+            if (!authToken) {
+                result.innerHTML = '❌ 请先登录';
+                result.className = 'result error';
+                return;
+            }
+            
+            if (documents.length === 0) {
+                result.innerHTML = '❌ 没有文档，请先获取文档列表';
+                result.className = 'result error';
+                return;
+            }
+            
+            const docxDoc = documents.find(doc => doc.type === 'docx');
+            if (!docxDoc) {
+                result.innerHTML = '❌ 没有找到DOCX文档';
+                result.className = 'result error';
+                return;
+            }
+            
+            try {
+                const response = await fetch(`http://localhost:8888/api/v1/documents/${docxDoc.id}/content`, {
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                if (response.ok) {
+                    const content = await response.json();
+                    result.innerHTML = `✅ DOCX内容获取成功\n内容长度: ${content.content?.content?.length || 0} 字符\n内容预览: ${(content.content?.content || '').substring(0, 200)}...`;
+                    result.className = 'result success';
+                } else {
+                    result.innerHTML = `❌ DOCX内容获取失败: ${response.status} - ${await response.text()}`;
+                    result.className = 'result error';
+                }
+            } catch (error) {
+                result.innerHTML = '❌ DOCX内容获取失败: ' + error.message;
+                result.className = 'result error';
+            }
+        }
+
+        function openFrontend() {
+            const result = document.getElementById('frontendResult');
+            result.innerHTML = '正在打开前端页面...';
+            
+            // 在新窗口中打开前端页面
+            window.open('http://localhost:5173/dashboard', '_blank');
+            
+            result.innerHTML = '✅ 前端页面已在新窗口中打开\n请在前端页面中测试DOCX预览功能';
+            result.className = 'result success';
+        }
+
+        function updateTestSummary() {
+            const summary = document.getElementById('testSummary');
+            const checks = [
+                { name: '前端服务', status: document.getElementById('serviceStatus').className.includes('success') },
+                { name: '后端服务', status: document.getElementById('serviceStatus').className.includes('success') },
+                { name: '认证登录', status: document.getElementById('authResult').className.includes('success') },
+                { name: '文档列表', status: document.getElementById('documentsResult').className.includes('success') },
+                { name: 'DOCX内容', status: document.getElementById('docxResult').className.includes('success') }
+            ];
+            
+            const passed = checks.filter(check => check.status).length;
+            const total = checks.length;
+            
+            summary.innerHTML = `测试结果: ${passed}/${total} 通过\n\n${checks.map(check => `${check.status ? '✅' : '❌'} ${check.name}`).join('\n')}`;
+            summary.className = `result ${passed === total ? 'success' : 'warning'}`;
+        }
+
+        // 监听所有测试结果变化
+        const observer = new MutationObserver(updateTestSummary);
+        document.querySelectorAll('.result').forEach(result => {
+            observer.observe(result, { attributes: true, attributeFilter: ['className'] });
+        });
+
+        // 页面加载完成后自动检查服务状态
+        window.addEventListener('load', () => {
+            checkServices();
+        });
+    </script>
+</body>
+</html>

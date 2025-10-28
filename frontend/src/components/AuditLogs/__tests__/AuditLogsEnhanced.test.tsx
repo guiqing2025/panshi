@@ -31,7 +31,7 @@ const mockLogs: AuditLog[] = [
     action: '上传文档',
     resource: '数据安全法.pdf',
     resourceType: 'document',
-    details: '上传合规文档到知识库',
+    details: '上传合规文档到文档库',
     ipAddress: '192.168.1.101',
     userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36',
     status: 'success',
@@ -67,6 +67,11 @@ describe('AuditLogsEnhanced', () => {
       close: jest.fn(),
       send: jest.fn(),
       addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+      CONNECTING: 0,
+      OPEN: 1,
+      CLOSING: 2,
+      CLOSED: 3,
       removeEventListener: jest.fn(),
     }));
   });

@@ -1,42 +1,37 @@
 import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import { format } from 'date-fns';
+import { zhCN, enUS } from 'date-fns/locale';
 import {
   Box,
   Paper,
   Typography,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  TablePagination,
-  Chip,
-  IconButton,
-  Button,
+  Toolbar,
   TextField,
-  MenuItem,
-  Select,
   FormControl,
   InputLabel,
-  Toolbar,
+  Select,
+  MenuItem,
+  IconButton,
   Tooltip,
+  TableContainer,
+  Table,
+  TableHead,
+  TableRow,
+  TableCell,
+  TableBody,
   CircularProgress,
   Alert,
-  SelectChangeEvent,
+  Chip,
+  TablePagination
 } from '@mui/material';
 import {
-  Refresh as RefreshIcon,
-  Download as DownloadIcon,
-  FilterList as FilterIcon,
-  Clear as ClearIcon,
   Search as SearchIcon,
+  Clear as ClearIcon,
+  Refresh as RefreshIcon,
+  Download as DownloadIcon
 } from '@mui/icons-material';
-import { useTranslation } from 'react-i18next';
-import { format } from 'date-fns';
-import { zhCN, enUS } from 'date-fns/locale';
-import axios from 'axios';
-import { getApiUrl } from '../../config/config';
-
+import { SelectChangeEvent } from '@mui/material/Select';
 interface AccessLog {
   id: string;
   timestamp: string;
@@ -180,7 +175,7 @@ export const AccessLogs: React.FC = () => {
       documentId: 'all',
       userId: 'admin',
       userName: '管理员',
-      details: '重新索引知识库',
+      details: '重新索引文档库',
       status: 'pending',
       metadata: {
         processingTime: 45000,

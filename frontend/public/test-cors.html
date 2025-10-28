@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CORS测试页面</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; }
+        .success { color: green; }
+        .error { color: red; }
+        .info { color: blue; }
+        button { padding: 10px 15px; margin: 5px; cursor: pointer; }
+        pre { background: #f5f5f5; padding: 10px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <h1>CORS连接测试页面</h1>
+    
+    <div class="test-section">
+        <h2>1. 后端健康检查</h2>
+        <button onclick="testHealth()">测试健康检查</button>
+        <div id="health-result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>2. 登录测试</h2>
+        <button onclick="testLogin()">测试登录</button>
+        <div id="login-result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>3. 认证测试</h2>
+        <button onclick="testAuth()">测试认证</button>
+        <div id="auth-result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>4. 网络诊断</h2>
+        <button onclick="testNetwork()">网络诊断</button>
+        <div id="network-result"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8888/api/v1';
+        let authToken = null;
+
+        async function testHealth() {
+            const resultDiv = document.getElementById('health-result');
+            resultDiv.innerHTML = '<div class="info">正在测试健康检查...</div>';
+            
+            try {
+                const response = await fetch('http://localhost:8888/health');
+                const data = await response.json();
+                resultDiv.innerHTML = `<div class="success">✅ 健康检查成功</div><pre>${JSON.stringify(data, null, 2)}</pre>`;
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ 健康检查失败: ${error.message}</div>`;
+            }
+        }
+
+        async function testLogin() {
+            const resultDiv = document.getElementById('login-result');
+            resultDiv.innerHTML = '<div class="info">正在测试登录...</div>';
+            
+            try {
+                const formData = new FormData();
+                formData.append('username', 'test@example.com');
+                formData.append('password', 'testpassword123');
+
+                const response = await fetch(`${API_BASE}/auth/login`, {
+                    method: 'POST',
+                    body: formData,
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+
+                const data = await response.json();
+                authToken = data.access_token;
+                resultDiv.innerHTML = `<div class="success">✅ 登录成功</div><pre>Token: ${authToken.substring(0, 50)}...</pre>`;
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ 登录失败: ${error.message}</div>`;
+            }
+        }
+
+        async function testAuth() {
+            const resultDiv = document.getElementById('auth-result');
+            resultDiv.innerHTML = '<div class="info">正在测试认证...</div>';
+            
+            if (!authToken) {
+                resultDiv.innerHTML = '<div class="error">❌ 请先进行登录测试</div>';
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/auth/me`, {
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                    },
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+
+                const data = await response.json();
+                resultDiv.innerHTML = `<div class="success">✅ 认证成功</div><pre>${JSON.stringify(data, null, 2)}</pre>`;
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ 认证失败: ${error.message}</div>`;
+            }
+        }
+
+        async function testNetwork() {
+            const resultDiv = document.getElementById('network-result');
+            resultDiv.innerHTML = '<div class="info">正在进行网络诊断...</div>';
+            
+            const tests = [
+                { name: '后端健康检查', url: 'http://localhost:8888/health' },
+                { name: 'API基础路径', url: 'http://localhost:8888/api/v1' },
+                { name: 'CORS预检请求', url: 'http://localhost:8888/api/v1/auth/me', method: 'OPTIONS' }
+            ];
+
+            let results = [];
+            
+            for (const test of tests) {
+                try {
+                    const options = {
+                        method: test.method || 'GET',
+                        headers: test.method === 'OPTIONS' ? {
+                            'Origin': 'http://localhost:5173',
+                            'Access-Control-Request-Method': 'GET'
+                        } : {}
+                    };
+                    
+                    const response = await fetch(test.url, options);
+                    results.push(`✅ ${test.name}: ${response.status} ${response.statusText}`);
+                } catch (error) {
+                    results.push(`❌ ${test.name}: ${error.message}`);
+                }
+            }
+
+            resultDiv.innerHTML = `<div class="info">网络诊断结果:</div><pre>${results.join('\n')}</pre>`;
+        }
+
+        // 页面加载时自动运行健康检查
+        window.onload = function() {
+            testHealth();
+        };
+    </script>
+</body>
+</html>

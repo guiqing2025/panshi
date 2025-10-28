@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>磐石数据合规分析系统</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 2.5em;
+            font-weight: 300;
+        }
+        .header p {
+            margin: 10px 0 0 0;
+            opacity: 0.9;
+        }
+        .content {
+            padding: 40px;
+        }
+        .status-card {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+            border-left: 4px solid #28a745;
+        }
+        .api-test {
+            background: #e3f2fd;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        .btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 5px;
+            transition: background 0.3s;
+        }
+        .btn:hover {
+            background: #5a6fd8;
+        }
+        .result {
+            background: #f1f3f4;
+            border-radius: 4px;
+            padding: 15px;
+            margin: 10px 0;
+            font-family: monospace;
+            white-space: pre-wrap;
+        }
+        .loading {
+            color: #666;
+            font-style: italic;
+        }
+        .success {
+            color: #28a745;
+        }
+        .error {
+            color: #dc3545;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🏔️ 磐石数据合规分析系统</h1>
+            <p>基于AWS云架构的智能合规分析平台</p>
+        </div>
+        
+        <div class="content">
+            <div class="status-card">
+                <h3>✅ 系统状态</h3>
+                <p><strong>部署状态:</strong> 后端服务已部署到AWS ECS</p>
+                <p><strong>API地址:</strong> http://52.81.96.39:8000</p>
+                <p><strong>数据库:</strong> RDS PostgreSQL 已连接</p>
+                <p><strong>存储:</strong> S3 存储桶已配置</p>
+            </div>
+
+            <div class="api-test">
+                <h3>🔧 API功能测试</h3>
+                <p>点击下方按钮测试API连接和功能</p>
+                
+                <button class="btn" onclick="testHealth()">测试健康检查</button>
+                <button class="btn" onclick="testDocuments()">测试文档API</button>
+                <button class="btn" onclick="testRoot()">测试根路径</button>
+                
+                <div id="result" class="result" style="display: none;"></div>
+            </div>
+
+            <div class="status-card">
+                <h3>📋 部署信息</h3>
+                <ul>
+                    <li><strong>ECS集群:</strong> drass-cluster</li>
+                    <li><strong>任务定义:</strong> drass-api-task:1</li>
+                    <li><strong>服务名称:</strong> drass-api</li>
+                    <li><strong>运行状态:</strong> 1/1 任务运行中</li>
+                    <li><strong>公共IP:</strong> 52.81.96.39</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://52.81.96.39:8000';
+        
+        function showResult(message, isError = false) {
+            const result = document.getElementById('result');
+            result.style.display = 'block';
+            result.className = `result ${isError ? 'error' : 'success'}`;
+            result.textContent = message;
+        }
+
+        async function testHealth() {
+            showResult('正在测试健康检查...', false);
+            try {
+                const response = await fetch(`${API_BASE}/health`, {
+                    method: 'GET',
+                    mode: 'cors',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    showResult(`✅ 健康检查成功:\n${JSON.stringify(data, null, 2)}`);
+                } else {
+                    showResult(`❌ 健康检查失败: HTTP ${response.status}`, true);
+                }
+            } catch (error) {
+                showResult(`❌ 连接错误: ${error.message}`, true);
+            }
+        }
+
+        async function testDocuments() {
+            showResult('正在测试文档API...', false);
+            try {
+                const response = await fetch(`${API_BASE}/api/documents`, {
+                    method: 'GET',
+                    mode: 'cors',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    showResult(`✅ 文档API成功:\n${JSON.stringify(data, null, 2)}`);
+                } else {
+                    showResult(`❌ 文档API失败: HTTP ${response.status}`, true);
+                }
+            } catch (error) {
+                showResult(`❌ 连接错误: ${error.message}`, true);
+            }
+        }
+
+        async function testRoot() {
+            showResult('正在测试根路径...', false);
+            try {
+                const response = await fetch(`${API_BASE}/`, {
+                    method: 'GET',
+                    mode: 'cors',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    showResult(`✅ 根路径成功:\n${JSON.stringify(data, null, 2)}`);
+                } else {
+                    showResult(`❌ 根路径失败: HTTP ${response.status}`, true);
+                }
+            } catch (error) {
+                showResult(`❌ 连接错误: ${error.message}`, true);
+            }
+        }
+
+        // 页面加载时自动测试健康检查
+        window.onload = function() {
+            setTimeout(testHealth, 1000);
+        };
+    </script>
+</body>
+</html>

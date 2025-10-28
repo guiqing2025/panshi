@@ -1,3 +1,72 @@
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import {
+  Box,
+  Typography,
+  Card,
+  CardContent,
+  CardHeader,
+  CardActions,
+  Grid,
+  Chip,
+  IconButton,
+  Tooltip,
+  LinearProgress,
+  CircularProgress,
+  Alert,
+  Button,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  List,
+  ListItem,
+  ListItemText,
+  ListItemIcon,
+  Divider,
+  Paper,
+  FormControl,
+  InputLabel,
+  Select,
+  MenuItem,
+  FormGroup,
+  FormControlLabel,
+  Checkbox,
+  TableContainer,
+  Table,
+  TableHead,
+  TableRow,
+  TableCell,
+  TableBody,
+  TablePagination,
+  Tabs,
+  Tab,
+  Collapse
+} from '@mui/material';
+import {
+  Error as ErrorIcon,
+  Warning as WarningIcon,
+  Info as InfoIcon,
+  Check as CheckIcon,
+  CheckCircle,
+  TrendingUp as TrendingUpIcon,
+  TrendingDown as TrendingDownIcon,
+  TrendingFlat as TrendingFlatIcon,
+  BarChart as BarChartIcon,
+  PieChart as PieChartIcon,
+  GetApp as GetAppIcon,
+  Settings as SettingsIcon,
+  Refresh as RefreshIcon,
+  Download as DownloadIcon,
+  Cancel as CancelIcon,
+  Upload as UploadIcon,
+  Delete as DeleteIcon,
+  Public,
+  Gavel,
+  NetworkCheck,
+  Security as PrivacyIcon,
+  Schedule as ScheduleIcon
+} from '@mui/icons-material';
+import { Socket } from 'socket.io-client';
 import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
 import { knowledgeService } from '@/services/knowledgeService';
 
@@ -90,7 +159,7 @@ export const uploadDocument = createAsyncThunk(
     knowledgeBaseId: string;
     onProgress?: (progress: number) => void;
   }) => {
-    const source = await knowledgeService.uploadDocument(file, knowledgeBaseId, onProgress);
+    const source = await knowledgeService.uploadDocument(file, knowledgeBaseId);
     return source;
   }
 );
@@ -130,7 +199,7 @@ export const searchKnowledge = createAsyncThunk(
     knowledgeBaseId?: string;
     limit?: number;
   }) => {
-    const results = await knowledgeService.search(query, knowledgeBaseId, limit);
+    const results = await knowledgeService.search(query, knowledgeBaseId, { limit });
     return results;
   }
 );
@@ -138,7 +207,7 @@ export const searchKnowledge = createAsyncThunk(
 export const deleteSource = createAsyncThunk(
   'knowledge/deleteSource',
   async ({ sourceId, knowledgeBaseId }: { sourceId: string; knowledgeBaseId: string }) => {
-    await knowledgeService.deleteSource(sourceId, knowledgeBaseId);
+    await knowledgeService.deleteSource(sourceId);
     return { sourceId, knowledgeBaseId };
   }
 );
@@ -146,7 +215,7 @@ export const deleteSource = createAsyncThunk(
 export const reindexSource = createAsyncThunk(
   'knowledge/reindexSource',
   async ({ sourceId, knowledgeBaseId }: { sourceId: string; knowledgeBaseId: string }) => {
-    const source = await knowledgeService.reindexSource(sourceId, knowledgeBaseId);
+    const source = await knowledgeService.reindexSource(sourceId);
     return source;
   }
 );
@@ -192,7 +261,7 @@ const knowledgeSlice = createSlice({
       })
       .addCase(loadKnowledgeBases.fulfilled, (state, action) => {
         state.isLoading = false;
-        state.knowledgeBases = action.payload;
+        state.knowledgeBases = action.payload as any;
       })
       .addCase(loadKnowledgeBases.rejected, (state, action) => {
         state.isLoading = false;
@@ -201,8 +270,8 @@ const knowledgeSlice = createSlice({
 
     builder
       .addCase(createKnowledgeBase.fulfilled, (state, action) => {
-        state.knowledgeBases.push(action.payload);
-        state.activeKnowledgeBase = action.payload;
+        state.knowledgeBases.push(action.payload as any);
+        state.activeKnowledgeBase = action.payload as any;
       });
 
     builder
@@ -247,7 +316,7 @@ const knowledgeSlice = createSlice({
       })
       .addCase(searchKnowledge.fulfilled, (state, action) => {
         state.isLoading = false;
-        state.searchResults = action.payload;
+        state.searchResults = action.payload as any;
       })
       .addCase(searchKnowledge.rejected, (state, action) => {
         state.isLoading = false;

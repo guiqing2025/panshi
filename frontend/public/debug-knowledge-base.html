@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>文档库调试页面</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        .success { background-color: #d4edda; color: #155724; }
+        .error { background-color: #f8d7da; color: #721c24; }
+        .warning { background-color: #fff3cd; color: #856404; }
+        .info { background-color: #d1ecf1; color: #0c5460; }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover { background-color: #0056b3; }
+        iframe {
+            width: 100%;
+            height: 600px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        .test-section {
+            border: 1px solid #ddd;
+            margin: 10px 0;
+            padding: 15px;
+            border-radius: 4px;
+        }
+        .debug-info {
+            background-color: #f8f9fa;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 文档库调试页面</h1>
+        
+        <div class="test-section">
+            <h3>🔧 调试步骤</h3>
+            <div>
+                <button onclick="step1()">1. 检查认证</button>
+                <button onclick="step2()">2. 测试简化组件</button>
+                <button onclick="step3()">3. 测试原始组件</button>
+                <button onclick="step4()">4. 检查控制台错误</button>
+            </div>
+            <div id="debug-results"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>📱 页面预览</h3>
+            <div>
+                <button onclick="loadTestComponent()">加载测试组件</button>
+                <button onclick="loadOriginalComponent()">加载原始组件</button>
+                <button onclick="clearFrame()">清空</button>
+            </div>
+            <iframe id="debug-frame" src="about:blank"></iframe>
+        </div>
+
+        <div class="test-section">
+            <h3>🔗 直接链接测试</h3>
+            <div>
+                <a href="http://localhost:5173/dashboard" target="_blank">📊 文档库页面 (新窗口)</a><br>
+                <a href="http://localhost:5173/login" target="_blank">🔐 登录页面 (新窗口)</a><br>
+                <a href="http://localhost:5173" target="_blank">🏠 首页 (新窗口)</a>
+            </div>
+        </div>
+
+        <div class="test-section">
+            <h3>📋 调试信息</h3>
+            <div id="debug-info" class="debug-info">
+                点击上方按钮开始调试...
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let debugLog = [];
+
+        function log(message) {
+            const timestamp = new Date().toLocaleTimeString();
+            debugLog.push(`[${timestamp}] ${message}`);
+            updateDebugInfo();
+        }
+
+        function updateDebugInfo() {
+            document.getElementById('debug-info').textContent = debugLog.join('\n');
+        }
+
+        async function step1() {
+            log('步骤1: 检查认证状态');
+            const token = localStorage.getItem('auth_token');
+            const accessToken = localStorage.getItem('access_token');
+            
+            let result = '<div class="status info">';
+            result += '<strong>认证状态：</strong><br>';
+            result += `auth_token: ${token ? '✅ 存在' : '❌ 不存在'}<br>`;
+            result += `access_token: ${accessToken ? '✅ 存在' : '❌ 不存在'}<br>`;
+            
+            if (!token && !accessToken) {
+                result += '<span style="color: orange;">⚠️ 没有认证token，需要先登录</span><br>';
+                log('❌ 没有认证token');
+            } else {
+                result += '<span style="color: green;">✅ 有认证token</span><br>';
+                log('✅ 有认证token');
+            }
+            
+            result += '</div>';
+            document.getElementById('debug-results').innerHTML = result;
+        }
+
+        async function step2() {
+            log('步骤2: 测试简化组件');
+            const iframe = document.getElementById('debug-frame');
+            iframe.src = 'http://localhost:5173/dashboard';
+            
+            iframe.onload = function() {
+                log('✅ 简化组件加载成功');
+                document.getElementById('debug-results').innerHTML = '<div class="status success">✅ 简化组件加载成功</div>';
+            };
+            
+            iframe.onerror = function() {
+                log('❌ 简化组件加载失败');
+                document.getElementById('debug-results').innerHTML = '<div class="status error">❌ 简化组件加载失败</div>';
+            };
+        }
+
+        async function step3() {
+            log('步骤3: 测试原始组件');
+            // 这里我们需要临时恢复原始组件
+            document.getElementById('debug-results').innerHTML = '<div class="status warning">⚠️ 需要手动恢复原始组件进行测试</div>';
+            log('⚠️ 需要手动恢复原始组件进行测试');
+        }
+
+        function step4() {
+            log('步骤4: 检查控制台错误');
+            document.getElementById('debug-results').innerHTML = '<div class="status info">请打开浏览器开发者工具查看控制台错误</div>';
+            log('请打开浏览器开发者工具查看控制台错误');
+        }
+
+        function loadTestComponent() {
+            log('加载测试组件');
+            const iframe = document.getElementById('debug-frame');
+            iframe.src = 'http://localhost:5173/dashboard';
+        }
+
+        function loadOriginalComponent() {
+            log('加载原始组件');
+            document.getElementById('debug-results').innerHTML = '<div class="status warning">⚠️ 需要先恢复原始组件</div>';
+        }
+
+        function clearFrame() {
+            log('清空预览');
+            document.getElementById('debug-frame').src = 'about:blank';
+        }
+
+        // 页面加载时自动开始调试
+        window.addEventListener('load', function() {
+            log('调试页面已加载');
+            step1();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>组件加载调试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        .success { background-color: #d4edda; color: #155724; }
+        .error { background-color: #f8d7da; color: #721c24; }
+        .warning { background-color: #fff3cd; color: #856404; }
+        .info { background-color: #d1ecf1; color: #0c5460; }
+        .test-section {
+            border: 1px solid #ddd;
+            margin: 10px 0;
+            padding: 15px;
+            border-radius: 4px;
+        }
+        .links {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+            margin: 20px 0;
+        }
+        .link-item {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            text-align: center;
+        }
+        .link-item a {
+            text-decoration: none;
+            color: #007bff;
+            font-weight: bold;
+        }
+        .link-item a:hover {
+            color: #0056b3;
+        }
+        iframe {
+            width: 100%;
+            height: 600px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 组件加载调试工具</h1>
+        
+        <div class="test-section">
+            <h3>🌐 页面测试</h3>
+            <div class="links">
+                <div class="link-item">
+                    <a href="http://localhost:5173" target="_blank">🏠 首页</a>
+                </div>
+                <div class="link-item">
+                    <a href="http://localhost:5173/chat" target="_blank">💬 聊天界面</a>
+                </div>
+                <div class="link-item">
+                    <a href="http://localhost:5173/dashboard" target="_blank">📊 文档库</a>
+                </div>
+                <div class="link-item">
+                    <a href="http://localhost:5173/audit-logs" target="_blank">📝 审计日志</a>
+                </div>
+                <div class="link-item">
+                    <a href="http://localhost:5173/settings" target="_blank">⚙️ 设置</a>
+                </div>
+                <div class="link-item">
+                    <a href="http://localhost:5173/compliance-monitoring" target="_blank">📈 合规监控</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="test-section">
+            <h3>🔍 页面预览</h3>
+            <div>
+                <label for="url-select">选择页面:</label>
+                <select id="url-select" onchange="loadPage()">
+                    <option value="http://localhost:5173">首页</option>
+                    <option value="http://localhost:5173/chat">聊天界面</option>
+                    <option value="http://localhost:5173/dashboard">文档库</option>
+                    <option value="http://localhost:5173/audit-logs">审计日志</option>
+                    <option value="http://localhost:5173/settings">设置</option>
+                    <option value="http://localhost:5173/compliance-monitoring">合规监控</option>
+                </select>
+            </div>
+            <iframe id="page-frame" src="http://localhost:5173"></iframe>
+        </div>
+
+        <div class="test-section">
+            <h3>📊 调试信息</h3>
+            <div id="debug-info" class="status info">
+                点击页面链接或选择页面进行测试
+            </div>
+        </div>
+
+        <div class="test-section">
+            <h3>🔧 常见问题检查</h3>
+            <div id="common-issues">
+                <div class="status info">
+                    <h4>可能的问题原因：</h4>
+                    <ul>
+                        <li>组件导入错误 - 缺少Material-UI组件导入</li>
+                        <li>TypeScript编译错误 - 导致组件无法正常加载</li>
+                        <li>认证问题 - 路由保护导致重定向到登录页</li>
+                        <li>网络请求失败 - API调用失败导致组件无法渲染</li>
+                        <li>JavaScript错误 - 控制台错误导致页面崩溃</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function loadPage() {
+            const select = document.getElementById('url-select');
+            const iframe = document.getElementById('page-frame');
+            const debugInfo = document.getElementById('debug-info');
+            
+            const url = select.value;
+            iframe.src = url;
+            
+            debugInfo.innerHTML = `
+                <div class="status info">
+                    <strong>正在加载页面:</strong> ${url}<br>
+                    <strong>时间:</strong> ${new Date().toLocaleString()}<br>
+                    <strong>提示:</strong> 如果页面显示空白，请检查浏览器控制台的错误信息
+                </div>
+            `;
+        }
+
+        // 页面加载完成后的处理
+        window.addEventListener('load', function() {
+            const debugInfo = document.getElementById('debug-info');
+            debugInfo.innerHTML = `
+                <div class="status success">
+                    <strong>调试工具已就绪</strong><br>
+                    请使用上方的页面链接或下拉菜单测试各个页面
+                </div>
+            `;
+        });
+    </script>
+</body>
+</html>

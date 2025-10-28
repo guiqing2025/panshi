@@ -7,37 +7,45 @@ import {
   Button,
   Box,
   Typography,
-  LinearProgress,
-  Alert,
-  IconButton,
+  TextField,
+  FormControl,
+  FormLabel,
+  FormControlLabel,
+  InputLabel,
+  Select,
+  MenuItem,
   List,
   ListItem,
   ListItemText,
   ListItemIcon,
   ListItemSecondaryAction,
-  RadioGroup,
-  FormControlLabel,
-  Radio,
-  FormControl,
-  FormLabel,
+  IconButton,
   Chip,
+  LinearProgress,
+  Alert,
+  Divider,
   Paper,
+  Grid,
+  RadioGroup,
+  Radio,
 } from '@mui/material';
 import {
-  CloudUpload as UploadIcon,
-  InsertDriveFile as FileIcon,
+  Upload as UploadIcon,
   Delete as DeleteIcon,
   Close as CloseIcon,
+  CloudUpload as CloudUploadIcon,
+  Description as DescriptionIcon,
+  InsertDriveFile as FileIcon,
   CheckCircle as SuccessIcon,
   Error as ErrorIcon,
 } from '@mui/icons-material';
 import { authService } from '../../services/authService';
 import { getApiUrl } from '../../config/config';
-
 interface FileUploadDialogProps {
   open: boolean;
   onClose: () => void;
   onUploadComplete?: (files: UploadedFile[]) => void;
+  onUploadSuccess?: (uploadedFiles: any[]) => void;
 }
 
 interface SelectedFile {

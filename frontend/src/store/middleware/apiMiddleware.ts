@@ -1,3 +1,72 @@
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import {
+  Box,
+  Typography,
+  Card,
+  CardContent,
+  CardHeader,
+  CardActions,
+  Grid,
+  Chip,
+  IconButton,
+  Tooltip,
+  LinearProgress,
+  CircularProgress,
+  Alert,
+  Button,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  List,
+  ListItem,
+  ListItemText,
+  ListItemIcon,
+  Divider,
+  Paper,
+  FormControl,
+  InputLabel,
+  Select,
+  MenuItem,
+  FormGroup,
+  FormControlLabel,
+  Checkbox,
+  TableContainer,
+  Table,
+  TableHead,
+  TableRow,
+  TableCell,
+  TableBody,
+  TablePagination,
+  Tabs,
+  Tab,
+  Collapse
+} from '@mui/material';
+import {
+  Error as ErrorIcon,
+  Warning as WarningIcon,
+  Info as InfoIcon,
+  Check as CheckIcon,
+  CheckCircle,
+  TrendingUp as TrendingUpIcon,
+  TrendingDown as TrendingDownIcon,
+  TrendingFlat as TrendingFlatIcon,
+  BarChart as BarChartIcon,
+  PieChart as PieChartIcon,
+  GetApp as GetAppIcon,
+  Settings as SettingsIcon,
+  Refresh as RefreshIcon,
+  Download as DownloadIcon,
+  Cancel as CancelIcon,
+  Upload as UploadIcon,
+  Delete as DeleteIcon,
+  Public,
+  Gavel,
+  NetworkCheck,
+  Security as PrivacyIcon,
+  Schedule as ScheduleIcon
+} from '@mui/icons-material';
+import { Socket } from 'socket.io-client';
 import { Middleware } from '@reduxjs/toolkit';
 import { RootState } from '../index';
 
@@ -24,7 +93,7 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8888
 /**
  * Custom API middleware for handling API calls with Redux
  */
-export const apiMiddleware: Middleware<{}, RootState> =
+export const apiMiddleware: Middleware =
   (store) => (next) => async (action: ApiAction) => {
     // Pass through non-API actions
     if (!action.meta?.api) {

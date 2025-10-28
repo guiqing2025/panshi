@@ -1,12 +1,23 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
-import { 
-  WebSocketService, 
-  WebSocketStatus, 
-  WebSocketMessage, 
-  WebSocketConfig,
-  getWebSocketService,
-  resetWebSocketService 
-} from '../WebSocketService';
+import { useState, useRef, useEffect, useCallback } from 'react';
+
+// WebSocket配置接口
+interface WebSocketConfig {
+  url: string;
+  protocols?: string[];
+  reconnectInterval?: number;
+  maxReconnectAttempts?: number;
+  heartbeatInterval?: number;
+}
+
+// WebSocket消息接口
+interface WebSocketMessage {
+  type: string;
+  data: any;
+  timestamp: number;
+}
+
+// WebSocket状态枚举
+type WebSocketStatus = 'connecting' | 'connected' | 'disconnected' | 'error';
 
 interface UseWebSocketOptions extends Partial<WebSocketConfig> {
   autoConnect?: boolean;

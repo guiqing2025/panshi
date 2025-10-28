@@ -352,6 +352,71 @@ class KnowledgeService {
     if (score >= 0.6) return 'medium';
     return 'low';
   }
+
+  /**
+   * Upload document to knowledge base
+   */
+  async uploadDocument(file: File, knowledgeBaseId: string): Promise<any> {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('knowledgeBaseId', knowledgeBaseId);
+    
+    try {
+      const response = await apiClient.post('/knowledge/upload', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      return response.data;
+    } catch (error: any) {
+      throw new Error(error.response?.data?.message || 'Failed to upload document');
+    }
+  }
+
+  /**
+   * Add URL source to knowledge base
+   */
+  async addUrlSource(url: string, knowledgeBaseId: string): Promise<any> {
+    try {
+      const response = await apiClient.post('/knowledge/url', { url, knowledgeBaseId });
+      return response.data;
+    } catch (error: any) {
+      throw new Error(error.response?.data?.message || 'Failed to add URL source');
+    }
+  }
+
+  /**
+   * Add text source to knowledge base
+   */
+  async addTextSource(text: string, knowledgeBaseId: string, metadata?: any): Promise<any> {
+    try {
+      const response = await apiClient.post('/knowledge/text', { text, knowledgeBaseId, metadata });
+      return response.data;
+    } catch (error: any) {
+      throw new Error(error.response?.data?.message || 'Failed to add text source');
+    }
+  }
+
+  /**
+   * Delete a source from knowledge base
+   */
+  async deleteSource(sourceId: string): Promise<void> {
+    try {
+      await apiClient.delete(`/knowledge/sources/${sourceId}`);
+    } catch (error: any) {
+      throw new Error(error.response?.data?.message || 'Failed to delete source');
+    }
+  }
+
+  /**
+   * Reindex a source in knowledge base
+   */
+  async reindexSource(sourceId: string): Promise<any> {
+    try {
+      const response = await apiClient.post(`/knowledge/sources/${sourceId}/reindex`);
+      return response.data;
+    } catch (error: any) {
+      throw new Error(error.response?.data?.message || 'Failed to reindex source');
+    }
+  }
 }
 
 // Export singleton instance

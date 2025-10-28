@@ -1,42 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react';
-import {
-  Box,
-  Grid,
-  Paper,
-  Typography,
-  Card,
-  CardContent,
-  LinearProgress,
-  Chip,
-  List,
-  ListItem,
-  ListItemText,
-  ListItemIcon,
-  Button,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  TextField,
-  MenuItem,
-  Tabs,
-  Tab,
-  Alert,
-  IconButton,
-  Tooltip,
-  Collapse
-} from '@mui/material';
-import {
-  Assignment as TaskIcon,
-  CheckCircle as CompletedIcon,
-  RadioButtonUnchecked as PendingIcon,
-  PlayCircle as InProgressIcon,
-  Timeline as TimelineIcon,
-  Refresh as RefreshIcon,
-  ExpandMore as ExpandMoreIcon,
-  ExpandLess as ExpandLessIcon,
-  Notes as NotesIcon
-} from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 import { format } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
@@ -87,7 +49,7 @@ interface TaskLog {
 
 // 状态颜色配置
 const statusColors = {
-  pending: 'default' as const,
+  pending: 'inherit' as const,
   in_progress: 'warning' as const,
   completed: 'success' as const,
 };

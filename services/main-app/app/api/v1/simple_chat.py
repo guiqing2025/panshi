@@ -1,5 +1,5 @@
 """
-简化的聊天API - 专注于知识库问答
+简化的聊天API - 专注于文档库问答
 """
 
 import logging
@@ -36,7 +36,7 @@ async def ask_question(
     current_user: Dict[str, Any] = Depends(get_current_active_user)
 ):
     """
-    简单的知识库问答接口
+    简单的文档库问答接口
     """
     try:
         if not request.question.strip():
@@ -69,17 +69,17 @@ async def get_knowledge_base_stats(
     current_user: Dict[str, Any] = Depends(get_current_active_user)
 ):
     """
-    获取知识库统计信息
+    获取文档库统计信息
     """
     try:
         stats = await simple_rag_service.get_knowledge_base_stats()
         return stats
         
     except Exception as e:
-        logger.error(f"获取知识库统计失败: {e}")
+        logger.error(f"获取文档库统计失败: {e}")
         raise HTTPException(
             status_code=500,
-            detail=f"获取知识库统计失败: {str(e)}"
+            detail=f"获取文档库统计失败: {str(e)}"
         )
 
 

@@ -1,25 +1,102 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Box,
-  Typography,
-  Paper,
-  CircularProgress,
-  Alert,
-  IconButton,
-  Toolbar,
-  AppBar,
-  Button,
-  Chip,
-} from '@mui/material';
-import {
-  Close as CloseIcon,
-  Download as DownloadIcon,
-  Fullscreen as FullscreenIcon,
-} from '@mui/icons-material';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeHighlight from 'rehype-highlight';
 import PDFPreview from './PDFPreview';
+import {
+  Box,
+  Typography,
+  Card,
+  CardContent,
+  Grid,
+  Chip,
+  IconButton,
+  Tooltip,
+  LinearProgress,
+  CircularProgress,
+  Alert,
+  Button,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  List,
+  ListItem,
+  ListItemText,
+  ListItemIcon,
+  Divider,
+  Paper,
+  FormControl,
+  InputLabel,
+  Select,
+  MenuItem,
+  TableContainer,
+  Table,
+  TableHead,
+  TableRow,
+  TableCell,
+  TableBody,
+  TextField,
+  Switch,
+  FormControlLabel,
+  Slider,
+  Tabs,
+  Tab,
+  FormGroup,
+  Checkbox,
+  Stepper,
+  Step,
+  StepLabel,
+  StepContent,
+  Avatar,
+  Badge,
+  InputAdornment,
+  Menu,
+  AppBar,
+  Toolbar
+} from '@mui/material';
+import {
+  Refresh as RefreshIcon,
+  GetApp as GetAppIcon,
+  Settings as SettingsIcon,
+  Add as AddIcon,
+  Delete as DeleteIcon,
+  Visibility as VisibilityIcon,
+  Edit as EditIcon,
+  Save as SaveIcon,
+  Cancel as CancelIcon,
+  Download as DownloadIcon,
+  Email as EmailIcon,
+  Schedule as ScheduleIcon,
+  CheckCircle as CheckCircleIcon,
+  Error as ErrorIcon,
+  Warning as WarningIcon,
+  Info as InfoIcon,
+  Preview as PreviewIcon,
+  Share as ShareIcon,
+  Print as PrintIcon,
+  Star as StarIcon,
+  StarBorder as StarBorderIcon,
+  Bookmark as BookmarkIcon,
+  BookmarkBorder as BookmarkBorderIcon,
+  Person as PersonIcon,
+  Visibility as ViewIcon,
+  MoreVert as MoreIcon,
+  Search as SearchIcon,
+  Sort as SortIcon,
+  Storage as StorageIcon,
+  Chat as ChatIcon,
+  People as PeopleIcon,
+  ZoomIn as ZoomInIcon,
+  ZoomOut as ZoomOutIcon,
+  Fullscreen as FullscreenIcon,
+  FullscreenExit as FullscreenExitIcon,
+  RotateLeft as RotateLeftIcon,
+  RotateRight as RotateRightIcon,
+  NavigateBefore as NavigateBeforeIcon,
+  NavigateNext as NavigateNextIcon,
+  Close as CloseIcon
+} from '@mui/icons-material';
 
 interface DocumentPreviewProps {
   document: {
@@ -60,7 +137,7 @@ const FullDocumentPreview: React.FC<DocumentPreviewProps> = ({
 
   const fileType = getFileType(document.name);
 
-  // 模拟获取文档内容
+  // 获取文档内容
   const loadDocumentContent = async () => {
     setLoading(true);
     setError(null);
@@ -112,6 +189,83 @@ function hello() {
       } else if (fileType === 'pdf') {
         // PDF文件不需要加载内容，直接显示预览
         setError(null);
+      } else if (fileType === 'docx') {
+        // 获取DOCX文档的提取内容
+        try {
+          const response = await fetch(`/api/v1/documents/${document.id}/content`, {
+            headers: {
+              'Authorization': `Bearer ${localStorage.getItem('auth_token')}`,
+              'Content-Type': 'application/json'
+            }
+          });
+          
+          if (response.ok) {
+            const data = await response.json();
+            if (data.content && data.content.content) {
+              // 将提取的文本转换为Markdown格式显示
+              const docxMarkdown = `# ${document.name}
+
+## 文档描述
+${document.description || '暂无描述'}
+
+## 基本信息
+- **文件名**: ${document.name}
+- **文件大小**: ${formatFileSize(document.size)}
+- **上传日期**: ${document.uploadDate}
+- **状态**: ${document.status}
+- **页数**: ${data.content.metadata?.page_count || '未知'}
+- **字数**: ${data.content.metadata?.word_count || '未知'}
+- **语言**: ${data.content.metadata?.language || '未知'}
+
+## 内容预览
+
+${data.content.content}
+
+---
+
+*这是从DOCX文档中提取的文本内容*`;
+              
+              setMarkdownContent(docxMarkdown);
+            } else {
+              setError('无法获取文档内容，请确保文档已处理完成');
+            }
+          } else if (response.status === 404) {
+            // 文档内容未找到，显示基本信息
+            const docxMarkdown = `# ${document.name}
+
+## 文档描述
+${document.description || '暂无描述'}
+
+## 基本信息
+- **文件名**: ${document.name}
+- **文件大小**: ${formatFileSize(document.size)}
+- **上传日期**: ${document.uploadDate}
+- **状态**: ${document.status}
+- **类型**: DOCX文档
+
+## 内容预览
+
+⚠️ **文档内容暂不可用**
+
+此DOCX文档已上传但内容提取可能未完成或服务重启导致数据丢失。
+
+**建议操作**：
+1. 重新上传文档
+2. 等待文档处理完成
+3. 联系管理员检查文档处理服务
+
+---
+
+*DOCX文档预览功能正在开发中*`;
+            
+            setMarkdownContent(docxMarkdown);
+          } else {
+            setError('获取文档内容失败');
+          }
+        } catch (fetchError) {
+          console.error('获取DOCX内容失败:', fetchError);
+          setError('获取文档内容失败');
+        }
       } else {
         setError('不支持的文件格式');
       }
@@ -245,7 +399,7 @@ function hello() {
               backgroundColor: 'white',
             }}
           >
-            {fileType === 'md' || fileType === 'markdown' ? (
+            {fileType === 'md' || fileType === 'markdown' || fileType === 'docx' ? (
               <Box sx={{ p: 3 }}>
                 <ReactMarkdown
                   remarkPlugins={[remarkGfm]}

@@ -6,6 +6,7 @@ import os
 import hashlib
 import logging
 import json
+import io
 from typing import Optional, List, Dict, Any, BinaryIO
 from datetime import datetime
 from uuid import UUID, uuid4
@@ -220,6 +221,7 @@ class DocumentService:
             storage_location=StorageLocation.LOCAL if settings.STORAGE_TYPE == "local" else StorageLocation.S3,
             storage_path=storage_path,
             checksum=checksum,
+            vector_ids=[],  # 显式设置为空列表
             created_at=datetime.utcnow(),
             updated_at=datetime.utcnow()
         )
@@ -372,6 +374,27 @@ class DocumentService:
                     except Exception as pdf_error:
                         logger.error(f"Failed to extract PDF text: {pdf_error}")
                         result['markdown'] = f"PDF document: {doc.filename} (extraction failed: {str(pdf_error)})"
+                
+                elif doc.file_type == DocumentType.DOCX:
+                    # Handle DOCX files
+                    try:
+                        import io
+                        from docx import Document as DocxDocument
+                        docx_file = io.BytesIO(file_content)
+                        docx_doc = DocxDocument(docx_file)
+                        
+                        text_content = []
+                        for paragraph in docx_doc.paragraphs:
+                            if paragraph.text.strip():
+                                text_content.append(paragraph.text.strip())
+                        
+                        result['markdown'] = "\n\n".join(text_content) if text_content else "DOCX document: No text content found"
+                        result['metadata']['page_count'] = 1  # DOCX doesn't have clear page count
+                        logger.info(f"Extracted text from DOCX: {doc.filename}, paragraphs: {len(text_content)}")
+                    except Exception as docx_error:
+                        logger.error(f"Failed to extract DOCX text: {docx_error}")
+                        result['markdown'] = f"DOCX document: {doc.filename} (extraction failed: {str(docx_error)})"
+                
                 else:
                     result['markdown'] = f"Document: {doc.filename} (type: {doc.file_type.value})"
                 

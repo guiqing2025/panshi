@@ -14,7 +14,7 @@ import {
   Box,
   Typography,
   Skeleton,
-  Paper,
+  // Paper, // 移除未使用的导入
 } from '@mui/material';
 import {
   Visibility as ViewIcon,
@@ -184,7 +184,7 @@ const LogTable: React.FC<LogTableProps> = ({
   );
 
   return (
-    <StyledTableContainer component={Paper}>
+    <StyledTableContainer>
       <Table stickyHeader>
         <TableHead>
           <TableRow sx={{ backgroundColor: 'primary.main' }}>

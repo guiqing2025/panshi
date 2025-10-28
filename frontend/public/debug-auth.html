@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>认证状态调试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        .success { background-color: #d4edda; color: #155724; }
+        .error { background-color: #f8d7da; color: #721c24; }
+        .warning { background-color: #fff3cd; color: #856404; }
+        .info { background-color: #d1ecf1; color: #0c5460; }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover { background-color: #0056b3; }
+        .code {
+            background-color: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 4px;
+            padding: 10px;
+            font-family: monospace;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔐 认证状态调试工具</h1>
+        
+        <div id="auth-status">
+            <h3>认证状态检查</h3>
+            <div id="token-status"></div>
+            <div id="user-status"></div>
+            <div id="api-status"></div>
+        </div>
+
+        <div>
+            <h3>操作</h3>
+            <button onclick="checkAuthStatus()">🔄 刷新状态</button>
+            <button onclick="clearAuth()">🗑️ 清除认证</button>
+            <button onclick="testLogin()">🔑 测试登录</button>
+            <button onclick="testAPI()">🌐 测试API</button>
+        </div>
+
+        <div>
+            <h3>调试信息</h3>
+            <div id="debug-info" class="code"></div>
+        </div>
+    </div>
+
+    <script>
+        async function checkAuthStatus() {
+            const tokenStatus = document.getElementById('token-status');
+            const userStatus = document.getElementById('user-status');
+            const apiStatus = document.getElementById('api-status');
+            const debugInfo = document.getElementById('debug-info');
+
+            // 检查localStorage中的token
+            const authToken = localStorage.getItem('auth_token');
+            const accessToken = localStorage.getItem('access_token');
+            
+            let debugData = {
+                timestamp: new Date().toISOString(),
+                localStorage: {
+                    auth_token: authToken ? '存在' : '不存在',
+                    access_token: accessToken ? '存在' : '不存在',
+                    allKeys: Object.keys(localStorage)
+                },
+                sessionStorage: {
+                    allKeys: Object.keys(sessionStorage)
+                }
+            };
+
+            // 显示token状态
+            if (authToken) {
+                tokenStatus.innerHTML = '<div class="status success">✅ auth_token 存在</div>';
+                debugData.token = {
+                    exists: true,
+                    length: authToken.length,
+                    preview: authToken.substring(0, 20) + '...'
+                };
+            } else {
+                tokenStatus.innerHTML = '<div class="status error">❌ auth_token 不存在</div>';
+                debugData.token = { exists: false };
+            }
+
+            // 测试API连接
+            try {
+                const response = await fetch('http://localhost:8888/health');
+                if (response.ok) {
+                    apiStatus.innerHTML = '<div class="status success">✅ 后端API连接正常</div>';
+                    debugData.api = { status: 'connected', url: 'http://localhost:8888/health' };
+                } else {
+                    apiStatus.innerHTML = '<div class="status error">❌ 后端API连接失败</div>';
+                    debugData.api = { status: 'failed', statusCode: response.status };
+                }
+            } catch (error) {
+                apiStatus.innerHTML = '<div class="status error">❌ 后端API连接错误: ' + error.message + '</div>';
+                debugData.api = { status: 'error', error: error.message };
+            }
+
+            // 测试用户信息
+            if (authToken) {
+                try {
+                    const response = await fetch('http://localhost:8888/api/v1/auth/me', {
+                        headers: {
+                            'Authorization': `Bearer ${authToken}`,
+                            'Content-Type': 'application/json'
+                        }
+                    });
+                    
+                    if (response.ok) {
+                        const userData = await response.json();
+                        userStatus.innerHTML = '<div class="status success">✅ 用户认证有效</div>';
+                        debugData.user = { status: 'authenticated', data: userData };
+                    } else {
+                        userStatus.innerHTML = '<div class="status error">❌ 用户认证失败: ' + response.status + '</div>';
+                        debugData.user = { status: 'failed', statusCode: response.status };
+                    }
+                } catch (error) {
+                    userStatus.innerHTML = '<div class="status error">❌ 用户认证错误: ' + error.message + '</div>';
+                    debugData.user = { status: 'error', error: error.message };
+                }
+            } else {
+                userStatus.innerHTML = '<div class="status warning">⚠️ 无token，无法验证用户</div>';
+                debugData.user = { status: 'no_token' };
+            }
+
+            debugInfo.textContent = JSON.stringify(debugData, null, 2);
+        }
+
+        function clearAuth() {
+            localStorage.removeItem('auth_token');
+            localStorage.removeItem('access_token');
+            sessionStorage.clear();
+            alert('认证信息已清除');
+            checkAuthStatus();
+        }
+
+        async function testLogin() {
+            try {
+                const response = await fetch('http://localhost:8888/api/v1/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                    },
+                    body: 'username=test@example.com&password=testpassword123'
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    localStorage.setItem('auth_token', data.access_token);
+                    alert('登录成功！Token已保存');
+                    checkAuthStatus();
+                } else {
+                    alert('登录失败: ' + response.status);
+                }
+            } catch (error) {
+                alert('登录错误: ' + error.message);
+            }
+        }
+
+        async function testAPI() {
+            try {
+                const response = await fetch('http://localhost:8888/api/v1/documents/', {
+                    headers: {
+                        'Authorization': `Bearer ${localStorage.getItem('auth_token')}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    alert('API测试成功！返回数据: ' + JSON.stringify(data).substring(0, 100) + '...');
+                } else {
+                    alert('API测试失败: ' + response.status);
+                }
+            } catch (error) {
+                alert('API测试错误: ' + error.message);
+            }
+        }
+
+        // 页面加载时自动检查
+        window.onload = checkAuthStatus;
+    </script>
+</body>
+</html>

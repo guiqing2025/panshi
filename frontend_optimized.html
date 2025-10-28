@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DRASS - 文档管理系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            padding: 40px;
+            max-width: 600px;
+            width: 90%;
+            text-align: center;
+        }
+        
+        .logo {
+            font-size: 3rem;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 20px;
+        }
+        
+        .title {
+            font-size: 2rem;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.1rem;
+        }
+        
+        .status {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        
+        .status-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .status-item:last-child {
+            border-bottom: none;
+        }
+        
+        .status-label {
+            font-weight: 500;
+            color: #333;
+        }
+        
+        .status-value {
+            color: #28a745;
+            font-weight: 600;
+        }
+        
+        .status-value.error {
+            color: #dc3545;
+        }
+        
+        .endpoints {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+            text-align: left;
+        }
+        
+        .endpoints h3 {
+            color: #333;
+            margin-bottom: 15px;
+        }
+        
+        .endpoint {
+            background: white;
+            border-radius: 5px;
+            padding: 10px;
+            margin: 5px 0;
+            border-left: 4px solid #667eea;
+        }
+        
+        .endpoint-method {
+            font-weight: bold;
+            color: #667eea;
+        }
+        
+        .endpoint-path {
+            color: #333;
+            margin-left: 10px;
+        }
+        
+        .footer {
+            margin-top: 30px;
+            color: #666;
+            font-size: 0.9rem;
+        }
+        
+        .loading {
+            display: none;
+        }
+        
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="logo">📄</div>
+        <h1 class="title">DRASS</h1>
+        <p class="subtitle">文档管理系统</p>
+        
+        <div class="status">
+            <div class="status-item">
+                <span class="status-label">服务状态</span>
+                <span class="status-value" id="service-status">检查中...</span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">API版本</span>
+                <span class="status-value" id="api-version">-</span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">最后更新</span>
+                <span class="status-value" id="last-update">-</span>
+            </div>
+        </div>
+        
+        <div class="endpoints">
+            <h3>API端点</h3>
+            <div class="endpoint">
+                <span class="endpoint-method">GET</span>
+                <span class="endpoint-path">/health</span>
+            </div>
+            <div class="endpoint">
+                <span class="endpoint-method">GET</span>
+                <span class="endpoint-path">/api/status</span>
+            </div>
+            <div class="endpoint">
+                <span class="endpoint-method">GET</span>
+                <span class="endpoint-path">/api/documents</span>
+            </div>
+        </div>
+        
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>正在检查服务状态...</p>
+        </div>
+        
+        <div class="footer">
+            <p>DRASS Document Management System v1.0.0</p>
+            <p>© 2024 DRASS Team</p>
+        </div>
+    </div>
+
+    <script>
+        // 检查服务状态
+        async function checkServiceStatus() {
+            const loading = document.getElementById('loading');
+            const serviceStatus = document.getElementById('service-status');
+            const apiVersion = document.getElementById('api-version');
+            const lastUpdate = document.getElementById('last-update');
+            
+            loading.style.display = 'block';
+            
+            try {
+                // 检查健康状态
+                const healthResponse = await fetch('/health');
+                const healthData = await healthResponse.json();
+                
+                if (healthResponse.ok) {
+                    serviceStatus.textContent = '运行中';
+                    serviceStatus.className = 'status-value';
+                    
+                    // 获取API信息
+                    try {
+                        const statusResponse = await fetch('/api/status');
+                        const statusData = await statusResponse.json();
+                        
+                        if (statusResponse.ok) {
+                            apiVersion.textContent = statusData.version || '1.0.0';
+                            lastUpdate.textContent = new Date().toLocaleString('zh-CN');
+                        }
+                    } catch (error) {
+                        console.log('Status endpoint not available');
+                    }
+                } else {
+                    throw new Error('Health check failed');
+                }
+            } catch (error) {
+                console.error('Service check failed:', error);
+                serviceStatus.textContent = '连接失败';
+                serviceStatus.className = 'status-value error';
+                apiVersion.textContent = '-';
+                lastUpdate.textContent = '-';
+            } finally {
+                loading.style.display = 'none';
+            }
+        }
+        
+        // 页面加载时检查状态
+        document.addEventListener('DOMContentLoaded', checkServiceStatus);
+        
+        // 每30秒自动检查一次
+        setInterval(checkServiceStatus, 30000);
+    </script>
+</body>
+</html>

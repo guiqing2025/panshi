@@ -246,6 +246,59 @@ class DocumentsService {
 
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
   }
+
+  /**
+   * Upload multiple documents as a batch
+   */
+  async uploadBatch(files: File[]): Promise<Document[]> {
+    const results = await Promise.all(files.map(file => this.uploadDocument(file)));
+    return results;
+  }
+
+  /**
+   * Extract content from a document
+   */
+  async extractContent(documentId: string): Promise<any> {
+    try {
+      const response = await apiClient.post(`/documents/${documentId}/extract`);
+      return response.data;
+    } catch (error: any) {
+      throw new Error(error.response?.data?.message || 'Failed to extract content');
+    }
+  }
+
+  /**
+   * Delete multiple documents
+   */
+  async deleteBatch(documentIds: string[]): Promise<void> {
+    try {
+      await apiClient.post('/documents/delete-batch', { documentIds });
+    } catch (error: any) {
+      throw new Error(error.response?.data?.message || 'Failed to delete documents');
+    }
+  }
+
+  /**
+   * Move documents to a folder
+   */
+  async moveDocuments(documentIds: string[], folderId: string): Promise<void> {
+    try {
+      await apiClient.post('/documents/move', { documentIds, folderId });
+    } catch (error: any) {
+      throw new Error(error.response?.data?.message || 'Failed to move documents');
+    }
+  }
+
+  /**
+   * Tag documents
+   */
+  async tagDocuments(documentIds: string[], tags: string[]): Promise<void> {
+    try {
+      await apiClient.post('/documents/tag', { documentIds, tags });
+    } catch (error: any) {
+      throw new Error(error.response?.data?.message || 'Failed to tag documents');
+    }
+  }
 }
 
 // Export singleton instance

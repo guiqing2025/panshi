@@ -1,38 +1,46 @@
 import React, { useState } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { gradients } from '../theme/bedrock/gradients';
+import { bedrockColors } from '../theme/bedrock/colors';
 import {
   Box,
   Drawer,
   AppBar,
   Toolbar,
-  Typography,
-  IconButton,
   List,
-  ListItem,
-  ListItemIcon,
-  ListItemText,
-  ListItemButton,
+  Typography,
   Divider,
-  useTheme,
-  useMediaQuery,
-  styled,
+  IconButton,
   Avatar,
   Chip,
+  ListItem,
+  ListItemButton,
+  ListItemIcon,
+  ListItemText,
+  useTheme,
+  useMediaQuery,
+  styled
 } from '@mui/material';
 import {
   Menu as MenuIcon,
-  Chat as ChatIcon,
-  ChevronLeft as ChevronLeftIcon,
-  Security as SecurityIcon,
   Dashboard as DashboardIcon,
-  Assignment as AuditIcon,
+  Chat as ChatIcon,
+  Analytics as AnalyticsIcon,
+  Security as SecurityIcon,
+  Assessment as ComplianceIcon,
   Assessment as AssessmentIcon,
+  Report as ReportIcon,
   Monitor as MonitorIcon,
+  Warning as AlertIcon,
+  LocalHospital as HealthcareIcon,
+  AccountBalance as FinanceIcon,
+  Business as BusinessIcon,
+  BarChart as ChartIcon,
+  Assignment as AuditIcon,
   Settings as SettingsIcon,
+  ChevronLeft as ChevronLeftIcon
 } from '@mui/icons-material';
-import { useNavigate, useLocation } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
-import { gradients } from '../theme/bedrock/gradients';
-import { bedrockColors } from '../theme/bedrock/colors';
 
 const drawerWidth = 280;
 
@@ -166,7 +174,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
 
   const menuItems = [
     { 
-      text: '知识库', 
+      text: '文档', 
       icon: <DashboardIcon />, 
       path: '/dashboard',
       color: gradients.primary.main,
@@ -178,15 +186,63 @@ const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
       color: gradients.primary.main,
     },
     { 
-      text: '审计日志', 
-      icon: <AuditIcon />, 
-      path: '/audit-logs',
+      text: '敏感数据检测', 
+      icon: <ComplianceIcon />, 
+      path: '/sensitive-data-detection',
       color: gradients.primary.main,
     },
     { 
-      text: '合规监控', 
+      text: '风险评估', 
+      icon: <AssessmentIcon />, 
+      path: '/risk-assessment',
+      color: gradients.primary.main,
+    },
+    { 
+      text: '报告生成', 
+      icon: <ReportIcon />, 
+      path: '/report-generator',
+      color: gradients.primary.main,
+    },
+    { 
+      text: '实时监控', 
       icon: <MonitorIcon />, 
-      path: '/compliance-monitoring',
+      path: '/real-time-monitoring',
+      color: gradients.primary.main,
+    },
+    { 
+      text: '风险告警', 
+      icon: <AlertIcon />, 
+      path: '/risk-alerts',
+      color: gradients.primary.main,
+    },
+    { 
+      text: '医疗合规', 
+      icon: <HealthcareIcon />, 
+      path: '/healthcare-compliance',
+      color: gradients.primary.main,
+    },
+    { 
+      text: '金融合规', 
+      icon: <FinanceIcon />, 
+      path: '/financial-compliance',
+      color: gradients.primary.main,
+    },
+    { 
+      text: '通用企业合规', 
+      icon: <BusinessIcon />, 
+      path: '/general-compliance',
+      color: gradients.primary.main,
+    },
+    { 
+      text: '数据可视化', 
+      icon: <ChartIcon />, 
+      path: '/compliance-dashboard',
+      color: gradients.primary.main,
+    },
+    { 
+      text: '审计日志', 
+      icon: <AuditIcon />, 
+      path: '/audit-logs',
       color: gradients.primary.main,
     },
     { 

@@ -24,6 +24,7 @@ export interface StatusBadgeProps extends Omit<ChipProps, 'variant' | 'color' | 
   showIcon?: boolean;
   pulse?: boolean;
   glow?: boolean;
+  variant?: 'filled' | 'outlined';
 }
 
 // 状态配置映射

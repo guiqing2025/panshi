@@ -472,6 +472,45 @@ class SettingsService {
       },
     };
   }
+
+  /**
+   * Get all settings
+   */
+  async getSettings(): Promise<any> {
+    try {
+      const response = await apiClient.get('/settings');
+      return response.data;
+    } catch (error: any) {
+      throw new Error(error.response?.data?.message || 'Failed to get settings');
+    }
+  }
+
+  /**
+   * Save settings
+   */
+  async saveSettings(settings: any): Promise<any> {
+    try {
+      const response = await apiClient.post('/settings', settings);
+      return response.data;
+    } catch (error: any) {
+      throw new Error(error.response?.data?.message || 'Failed to save settings');
+    }
+  }
+
+  /**
+   * Test model connection
+   */
+  async testModelConnection(config: any): Promise<boolean> {
+    const result = await this.testLLMConnection(config);
+    return result.success;
+  }
+
+  /**
+   * Reset settings to defaults
+   */
+  async resetSettings(): Promise<void> {
+    await this.resetUserSettings();
+  }
 }
 
 // Export singleton instance

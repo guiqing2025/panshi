@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>认证修复页面</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            margin: 20px; 
+            background: #f5f5f5;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .test-section { 
+            margin: 20px 0; 
+            padding: 15px; 
+            border: 1px solid #ddd; 
+            border-radius: 5px;
+        }
+        .success { color: green; }
+        .error { color: red; }
+        .info { color: blue; }
+        button { 
+            padding: 10px 15px; 
+            margin: 5px; 
+            cursor: pointer; 
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+        }
+        button:hover { background: #0056b3; }
+        pre { 
+            background: #f5f5f5; 
+            padding: 10px; 
+            overflow-x: auto; 
+            border-radius: 4px;
+        }
+        .form-group {
+            margin: 10px 0;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 认证修复页面</h1>
+        <p>此页面用于修复前端认证问题，清除无效token并重新登录。</p>
+        
+        <div class="test-section">
+            <h2>1. 清除本地存储</h2>
+            <button onclick="clearLocalStorage()">清除所有本地存储</button>
+            <div id="clear-result"></div>
+        </div>
+
+        <div class="test-section">
+            <h2>2. 测试后端连接</h2>
+            <button onclick="testBackend()">测试后端健康状态</button>
+            <div id="backend-result"></div>
+        </div>
+
+        <div class="test-section">
+            <h2>3. 重新登录</h2>
+            <div class="form-group">
+                <label for="email">邮箱:</label>
+                <input type="email" id="email" value="test@example.com" />
+            </div>
+            <div class="form-group">
+                <label for="password">密码:</label>
+                <input type="password" id="password" value="testpassword123" />
+            </div>
+            <button onclick="login()">登录</button>
+            <div id="login-result"></div>
+        </div>
+
+        <div class="test-section">
+            <h2>4. 验证认证</h2>
+            <button onclick="testAuth()">测试认证状态</button>
+            <div id="auth-result"></div>
+        </div>
+
+        <div class="test-section">
+            <h2>5. 返回主页面</h2>
+            <button onclick="goToMain()">返回主页面</button>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8888/api/v1';
+
+        function clearLocalStorage() {
+            const resultDiv = document.getElementById('clear-result');
+            try {
+                // 清除所有认证相关的本地存储
+                localStorage.removeItem('auth_token');
+                localStorage.removeItem('refresh_token');
+                localStorage.removeItem('current_user');
+                localStorage.removeItem('token_expires_at');
+                localStorage.removeItem('access_token');
+                
+                resultDiv.innerHTML = '<div class="success">✅ 本地存储已清除</div>';
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ 清除失败: ${error.message}</div>`;
+            }
+        }
+
+        async function testBackend() {
+            const resultDiv = document.getElementById('backend-result');
+            resultDiv.innerHTML = '<div class="info">正在测试后端连接...</div>';
+            
+            try {
+                const response = await fetch('http://localhost:8888/health');
+                const data = await response.json();
+                resultDiv.innerHTML = `<div class="success">✅ 后端连接正常</div><pre>${JSON.stringify(data, null, 2)}</pre>`;
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ 后端连接失败: ${error.message}</div>`;
+            }
+        }
+
+        async function login() {
+            const resultDiv = document.getElementById('login-result');
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            
+            resultDiv.innerHTML = '<div class="info">正在登录...</div>';
+            
+            try {
+                const formData = new FormData();
+                formData.append('username', email);
+                formData.append('password', password);
+
+                const response = await fetch(`${API_BASE}/auth/login`, {
+                    method: 'POST',
+                    body: formData,
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+
+                const data = await response.json();
+                
+                // 存储token到localStorage
+                localStorage.setItem('auth_token', data.access_token);
+                localStorage.setItem('refresh_token', data.refresh_token);
+                localStorage.setItem('token_expires_at', (Date.now() + data.expires_in * 1000).toString());
+                
+                resultDiv.innerHTML = `<div class="success">✅ 登录成功</div><pre>Token: ${data.access_token.substring(0, 50)}...</pre>`;
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ 登录失败: ${error.message}</div>`;
+            }
+        }
+
+        async function testAuth() {
+            const resultDiv = document.getElementById('auth-result');
+            resultDiv.innerHTML = '<div class="info">正在测试认证...</div>';
+            
+            const token = localStorage.getItem('auth_token');
+            if (!token) {
+                resultDiv.innerHTML = '<div class="error">❌ 没有找到认证token</div>';
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/auth/me`, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                    },
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+
+                const data = await response.json();
+                resultDiv.innerHTML = `<div class="success">✅ 认证成功</div><pre>${JSON.stringify(data, null, 2)}</pre>`;
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ 认证失败: ${error.message}</div>`;
+            }
+        }
+
+        function goToMain() {
+            window.location.href = '/';
+        }
+
+        // 页面加载时自动清除无效token
+        window.onload = function() {
+            clearLocalStorage();
+        };
+    </script>
+</body>
+</html>

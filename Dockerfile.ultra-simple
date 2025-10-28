@@ -1,0 +1,10 @@
+FROM nginx:alpine
+
+# 创建最简单的HTML页面
+RUN echo '<h1>DRASS Ultra Simple Test</h1><p>If you can see this, the server is working!</p>' > /usr/share/nginx/html/index.html
+
+# 最简单的nginx配置
+RUN echo 'server { listen 80; location / { root /usr/share/nginx/html; index index.html; } location /health { return 200 "healthy"; add_header Content-Type text/plain; } }' > /etc/nginx/conf.d/default.conf
+
+EXPOSE 80
+CMD ["nginx", "-g", "daemon off;"]

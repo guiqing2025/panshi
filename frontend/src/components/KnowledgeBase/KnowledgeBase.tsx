@@ -1,8 +1,74 @@
-import React from 'react';
-import { Box, Typography, Paper } from '@mui/material';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import {
+  Box,
+  Typography,
+  Card,
+  CardContent,
+  CardHeader,
+  CardActions,
+  Grid,
+  Chip,
+  IconButton,
+  Tooltip,
+  LinearProgress,
+  CircularProgress,
+  Alert,
+  Button,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  List,
+  ListItem,
+  ListItemText,
+  ListItemIcon,
+  Divider,
+  Paper,
+  FormControl,
+  InputLabel,
+  Select,
+  MenuItem,
+  FormGroup,
+  FormControlLabel,
+  Checkbox,
+  TableContainer,
+  Table,
+  TableHead,
+  TableRow,
+  TableCell,
+  TableBody,
+  TablePagination,
+  Tabs,
+  Tab,
+  Collapse
+} from '@mui/material';
+import {
+  Error as ErrorIcon,
+  Warning as WarningIcon,
+  Info as InfoIcon,
+  Check as CheckIcon,
+  CheckCircle,
+  TrendingUp as TrendingUpIcon,
+  TrendingDown as TrendingDownIcon,
+  TrendingFlat as TrendingFlatIcon,
+  BarChart as BarChartIcon,
+  PieChart as PieChartIcon,
+  GetApp as GetAppIcon,
+  Settings as SettingsIcon,
+  Refresh as RefreshIcon,
+  Download as DownloadIcon,
+  Cancel as CancelIcon,
+  Upload as UploadIcon,
+  Delete as DeleteIcon,
+  Public,
+  Gavel,
+  NetworkCheck,
+  Schedule as ScheduleIcon
+} from '@mui/icons-material';
+import { Socket } from 'socket.io-client';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { Upload as UploadIcon, History as HistoryIcon, Storage as StorageIcon } from '@mui/icons-material';
+import { History as HistoryIcon, Storage as StorageIcon } from '@mui/icons-material';
 import { GradientButton, StatusBadge } from '../BedrockUI';
 
 export const KnowledgeBase: React.FC = () => {
@@ -25,10 +91,10 @@ export const KnowledgeBase: React.FC = () => {
             WebkitTextFillColor: 'transparent',
           }}
         >
-          {t('knowledgeBase.title') || '知识库管理'}
+          {t('knowledgeBase.title') || '文档管理'}
         </Typography>
         <Typography variant="subtitle1" color="text.secondary">
-          {t('knowledgeBase.management') || '管理和维护数据合规知识库'}
+          {t('knowledgeBase.management') || '管理和维护数据合规文档'}
         </Typography>
       </Box>
 
@@ -43,7 +109,7 @@ export const KnowledgeBase: React.FC = () => {
         {/* 状态指示 */}
         <Box sx={{ display: 'flex', gap: 2, mb: 3, alignItems: 'center' }}>
           <StorageIcon sx={{ color: 'secondary.main' }} />
-          <StatusBadge status="compliant" label="知识库在线" showIcon />
+          <StatusBadge status="compliant" label="文档库在线" showIcon />
           <StatusBadge status="analyzing" label="处理中" showIcon pulse />
         </Box>
 

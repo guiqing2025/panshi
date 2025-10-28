@@ -6,6 +6,8 @@ from typing import Optional, Dict, Any
 from fastapi import HTTPException, status, Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 import logging
+import jwt
+from datetime import datetime
 
 logger = logging.getLogger(__name__)
 
@@ -38,17 +40,58 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
         # 简单的token验证逻辑
         token = credentials.credentials
         
-        # 这里应该实现真正的token验证逻辑
-        # 目前使用简单的模拟验证
-        if token == "test_token" or token == "123456":
+        # 支持JWT token验证
+        if token.startswith("eyJ"):
+            try:
+                # 解码JWT token（不验证签名，仅用于开发环境）
+                payload = jwt.decode(token, options={"verify_signature": False})
+                
+                # 检查token是否过期
+                if "exp" in payload:
+                    exp_timestamp = payload["exp"]
+                    current_timestamp = datetime.utcnow().timestamp()
+                    if current_timestamp > exp_timestamp:
+                        raise HTTPException(
+                            status_code=status.HTTP_401_UNAUTHORIZED,
+                            detail="Token has expired",
+                            headers={"WWW-Authenticate": "Bearer"},
+                        )
+                
+                # 提取用户信息
+                sub = payload.get("sub", "unknown")
+                email = payload.get("email", "unknown@example.com")
+                role = payload.get("role", "user")
+                
+                # 将非UUID格式的用户ID转换为有效的UUID
+                if sub == "test-user-id":
+                    user_id = "550e8400-e29b-41d4-a716-446655440000"
+                elif sub == "admin-user-id":
+                    user_id = "550e8400-e29b-41d4-a716-446655440001"
+                else:
+                    user_id = sub
+                
+                return CurrentUser(
+                    user_id=user_id,
+                    email=email,
+                    role=role
+                )
+            except jwt.InvalidTokenError:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Invalid JWT token",
+                    headers={"WWW-Authenticate": "Bearer"},
+                )
+        
+        # 兼容旧的简单token验证
+        elif token == "test_token" or token == "123456":
             return CurrentUser(
-                user_id="test_user_id",
+                user_id="550e8400-e29b-41d4-a716-446655440000",  # 使用有效的UUID格式
                 email="test@example.com",
                 role="user"
             )
         elif token.startswith("admin_"):
             return CurrentUser(
-                user_id="admin_user_id",
+                user_id="550e8400-e29b-41d4-a716-446655440001",  # 使用有效的UUID格式
                 email="admin@example.com",
                 role="admin"
             )
@@ -59,6 +102,8 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
                 headers={"WWW-Authenticate": "Bearer"},
             )
             
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"认证失败: {e}")
         raise HTTPException(
@@ -66,6 +111,24 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
             detail="Could not validate credentials",
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+
+async def get_current_active_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> Dict[str, Any]:
+    """
+    获取当前活跃用户信息（兼容性函数）
+    
+    Args:
+        credentials: HTTP认证凭据
+        
+    Returns:
+        Dict[str, Any]: 当前用户信息字典
+    """
+    user = await get_current_user(credentials)
+    return {
+        "id": user.user_id,
+        "email": user.email,
+        "role": user.role
+    }
 
 
 async def get_current_user_optional(credentials: Optional[HTTPAuthorizationCredentials] = Depends(security)) -> Optional[CurrentUser]:

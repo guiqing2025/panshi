@@ -82,5 +82,5 @@ test_*
 
 # Build artifacts
 build/
-dist/
+# dist/  # 注释掉，前端需要dist目录
 *.egg-info/

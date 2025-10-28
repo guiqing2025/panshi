@@ -52,7 +52,7 @@ const StyledButton = styled(Button, {
     color: '#FFFFFF',
     background: disabled 
       ? gradients.button.primary.disabled 
-      : currentGradient.normal,
+      : (currentGradient as any).normal || (currentGradient as any).main,
     boxShadow: disabled 
       ? 'none' 
       : `0 4px 15px rgba(0, 82, 204, 0.3)`,
@@ -81,7 +81,7 @@ const StyledButton = styled(Button, {
     '&:hover': {
       background: disabled 
         ? gradients.button.primary.disabled 
-        : currentGradient.hover,
+        : (currentGradient as any).hover || (currentGradient as any).main,
       transform: disabled ? 'none' : 'translateY(-2px)',
       boxShadow: disabled 
         ? 'none' 
@@ -92,7 +92,7 @@ const StyledButton = styled(Button, {
     '&:active': {
       background: disabled 
         ? gradients.button.primary.disabled 
-        : currentGradient.active,
+        : (currentGradient as any).active || (currentGradient as any).main,
       transform: disabled ? 'none' : 'translateY(0)',
     },
 

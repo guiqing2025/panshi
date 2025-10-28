@@ -1,6 +1,6 @@
 """
 RAG第四阶段：端到端流程集成服务
-实现完整的RAG知识库流程：用户问题 → 向量化 → 向量检索 → 重排序 → 上下文增强 → LLM生成 → 最终回答
+实现完整的RAG文档库流程：用户问题 → 向量化 → 向量检索 → 重排序 → 上下文增强 → LLM生成 → 最终回答
 """
 
 import logging
@@ -417,9 +417,9 @@ class RAGStage4IntegrationService:
     
     def _build_compliance_prompt(self, query: str, context: str) -> str:
         """构建合规分析提示词"""
-        return f"""你是一位专业的数据合规分析专家。请基于以下知识库内容，为用户的问题提供详细、准确、专业的合规分析回答。
+        return f"""你是一位专业的数据合规分析专家。请基于以下文档库内容，为用户的问题提供详细、准确、专业的合规分析回答。
 
-知识库内容：
+文档库内容：
 {context}
 
 用户问题：{query}
@@ -431,7 +431,7 @@ class RAGStage4IntegrationService:
 4. 相关法规依据
 
 回答要求：
-- 基于知识库内容进行分析
+- 基于文档库内容进行分析
 - 提供具体可行的建议
 - 引用相关法规条款
 - 语言专业、准确、易懂

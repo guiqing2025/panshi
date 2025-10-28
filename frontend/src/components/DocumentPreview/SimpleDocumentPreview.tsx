@@ -1,24 +1,105 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Box,
-  Typography,
-  Paper,
-  CircularProgress,
-  Alert,
-  IconButton,
-  Toolbar,
-  AppBar,
-  Button,
-  Chip,
-} from '@mui/material';
-import {
-  Close as CloseIcon,
-  Download as DownloadIcon,
-  Fullscreen as FullscreenIcon,
-} from '@mui/icons-material';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeHighlight from 'rehype-highlight';
+import {
+  Box,
+  Typography,
+  Card,
+  CardContent,
+  Grid,
+  Chip,
+  IconButton,
+  Tooltip,
+  LinearProgress,
+  CircularProgress,
+  Alert,
+  Button,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  List,
+  ListItem,
+  ListItemText,
+  ListItemIcon,
+  Divider,
+  Paper,
+  FormControl,
+  InputLabel,
+  Select,
+  MenuItem,
+  TableContainer,
+  Table,
+  TableHead,
+  TableRow,
+  TableCell,
+  TableBody,
+  TextField,
+  Switch,
+  FormControlLabel,
+  Slider,
+  Tabs,
+  Tab,
+  FormGroup,
+  Checkbox,
+  Stepper,
+  Step,
+  StepLabel,
+  StepContent,
+  Avatar,
+  Badge,
+  InputAdornment,
+  Menu,
+  AppBar,
+  Toolbar
+} from '@mui/material';
+import {
+  Refresh as RefreshIcon,
+  GetApp as GetAppIcon,
+  Settings as SettingsIcon,
+  Add as AddIcon,
+  Delete as DeleteIcon,
+  Visibility as VisibilityIcon,
+  Edit as EditIcon,
+  Save as SaveIcon,
+  Cancel as CancelIcon,
+  Download as DownloadIcon,
+  Email as EmailIcon,
+  Schedule as ScheduleIcon,
+  CheckCircle as CheckCircleIcon,
+  Error as ErrorIcon,
+  Warning as WarningIcon,
+  Info as InfoIcon,
+  Preview as PreviewIcon,
+  Share as ShareIcon,
+  Print as PrintIcon,
+  Star as StarIcon,
+  StarBorder as StarBorderIcon,
+  Bookmark as BookmarkIcon,
+  BookmarkBorder as BookmarkBorderIcon,
+  Person as PersonIcon,
+  Visibility as ViewIcon,
+  MoreVert as MoreIcon,
+  Search as SearchIcon,
+  Sort as SortIcon,
+  Storage as StorageIcon,
+  Chat as ChatIcon,
+  People as PeopleIcon,
+  ZoomIn as ZoomInIcon,
+  ZoomOut as ZoomOutIcon,
+  Fullscreen as FullscreenIcon,
+  FullscreenExit as FullscreenExitIcon,
+  RotateLeft as RotateLeftIcon,
+  RotateRight as RotateRightIcon,
+  NavigateBefore as NavigateBeforeIcon,
+  NavigateNext as NavigateNextIcon,
+  Close as CloseIcon,
+  FirstPage as FirstPageIcon,
+  NavigateBefore as PrevPageIcon,
+  NavigateNext as NextPageIcon,
+  LastPage as LastPageIcon
+} from '@mui/icons-material';
 
 interface DocumentPreviewProps {
   document: {
@@ -230,7 +311,7 @@ function hello() {
               backgroundColor: 'white',
             }}
           >
-            {fileType === 'md' || fileType === 'markdown' ? (
+            {fileType === 'md' || fileType === 'markdown' || fileType === 'docx' ? (
               <Box sx={{ p: 3 }}>
                 <ReactMarkdown
                   remarkPlugins={[remarkGfm]}

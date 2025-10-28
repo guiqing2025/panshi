@@ -3,7 +3,6 @@
  * Test the connection between frontend and backend services
  */
 
-import { describe, it, expect, beforeAll } from 'vitest';
 import { chatAPI, healthAPI } from '../../services/api';
 
 describe('API Integration Tests', () => {

@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 import logging
 from typing import Dict, Any
 
-from app.api.v1 import chat, knowledge, documents, auth, settings, test, audit, audit_websocket, monitoring, security_enhancement, security_testing, rag_optimization, simple_chat, reranking, multi_stage_retrieval, reranking_optimization, reranking_monitoring, rag_stage4_integration, rag_stage4_performance
+from app.api.v1 import chat, knowledge, documents, auth, settings, test, audit, audit_websocket, monitoring, security_enhancement, security_testing, rag_optimization, simple_chat, reranking, multi_stage_retrieval, reranking_optimization, reranking_monitoring, rag_stage4_integration, rag_stage4_performance, compliance, report_generation, real_time_monitoring, access_control, enhanced_audit, skill_format
 from app.core.config import settings as app_settings
 from app.core.logging import setup_logging
 from app.middleware.error_handler import error_handler_middleware
@@ -168,6 +168,13 @@ app.include_router(reranking_optimization.router, prefix="/api/v1", tags=["reran
 app.include_router(reranking_monitoring.router, prefix="/api/v1", tags=["reranking-monitoring"])
 app.include_router(rag_stage4_integration.router, tags=["rag-stage4-integration"])
 app.include_router(rag_stage4_performance.router, tags=["rag-stage4-performance"])
+app.include_router(compliance.router, prefix="/api/v1", tags=["compliance"])
+app.include_router(report_generation.router, prefix="/api/v1", tags=["report-generation"])
+app.include_router(real_time_monitoring.router, prefix="/api/v1", tags=["real-time-monitoring"])
+
+app.include_router(access_control.router, tags=["access-control"])
+app.include_router(enhanced_audit.router, tags=["enhanced-audit"])
+app.include_router(skill_format.router, tags=["skill-format"])
 
 # Include WebSocket routers
 from app.api.v1 import websocket

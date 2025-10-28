@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CORS修复测试</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        .success { color: green; }
+        .error { color: red; }
+        .info { color: blue; }
+        button { padding: 10px 15px; margin: 5px; cursor: pointer; }
+        #results { margin-top: 20px; }
+    </style>
+</head>
+<body>
+    <h1>CORS修复测试页面</h1>
+    
+    <div class="test-section">
+        <h2>测试说明</h2>
+        <p>此页面用于测试CORS修复是否成功。点击下面的按钮进行测试。</p>
+    </div>
+
+    <div class="test-section">
+        <h2>API连接测试</h2>
+        <button onclick="testHealthCheck()">测试健康检查</button>
+        <button onclick="testLogin()">测试登录API</button>
+        <button onclick="testAuthCheck()">测试认证检查</button>
+        <button onclick="clearResults()">清除结果</button>
+    </div>
+
+    <div id="results"></div>
+
+    <script>
+        const API_BASE = 'http://localhost:8000';
+        let authToken = null;
+
+        function log(message, type = 'info') {
+            const results = document.getElementById('results');
+            const div = document.createElement('div');
+            div.className = type;
+            div.innerHTML = `[${new Date().toLocaleTimeString()}] ${message}`;
+            results.appendChild(div);
+        }
+
+        function clearResults() {
+            document.getElementById('results').innerHTML = '';
+        }
+
+        async function testHealthCheck() {
+            try {
+                log('开始测试健康检查...', 'info');
+                const response = await fetch(`${API_BASE}/health`);
+                const data = await response.json();
+                log(`健康检查成功: ${JSON.stringify(data)}`, 'success');
+            } catch (error) {
+                log(`健康检查失败: ${error.message}`, 'error');
+            }
+        }
+
+        async function testLogin() {
+            try {
+                log('开始测试登录API...', 'info');
+                const response = await fetch(`${API_BASE}/api/v1/auth/login`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                    },
+                    body: 'username=test@example.com&password=testpassword123'
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    authToken = data.access_token;
+                    log(`登录成功: 获得token ${authToken.substring(0, 20)}...`, 'success');
+                } else {
+                    const error = await response.text();
+                    log(`登录失败: ${error}`, 'error');
+                }
+            } catch (error) {
+                log(`登录请求失败: ${error.message}`, 'error');
+            }
+        }
+
+        async function testAuthCheck() {
+            if (!authToken) {
+                log('请先进行登录测试', 'error');
+                return;
+            }
+
+            try {
+                log('开始测试认证检查...', 'info');
+                const response = await fetch(`${API_BASE}/api/v1/auth/me`, {
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`
+                    }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    log(`认证检查成功: ${JSON.stringify(data)}`, 'success');
+                } else {
+                    const error = await response.text();
+                    log(`认证检查失败: ${error}`, 'error');
+                }
+            } catch (error) {
+                log(`认证检查请求失败: ${error.message}`, 'error');
+            }
+        }
+
+        // 页面加载时自动测试健康检查
+        window.onload = function() {
+            log('页面加载完成，开始自动测试...', 'info');
+            testHealthCheck();
+        };
+    </script>
+</body>
+</html>

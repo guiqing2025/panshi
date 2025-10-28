@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>文档库测试页面</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        .success { background-color: #d4edda; color: #155724; }
+        .error { background-color: #f8d7da; color: #721c24; }
+        .warning { background-color: #fff3cd; color: #856404; }
+        .info { background-color: #d1ecf1; color: #0c5460; }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover { background-color: #0056b3; }
+        iframe {
+            width: 100%;
+            height: 600px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        .test-section {
+            border: 1px solid #ddd;
+            margin: 10px 0;
+            padding: 15px;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📚 文档库测试页面</h1>
+        
+        <div class="test-section">
+            <h3>🔍 问题诊断</h3>
+            <div class="status info">
+                <strong>文档库不显示的可能原因：</strong><br>
+                1. 认证问题 - 需要先登录<br>
+                2. API调用失败 - 后端服务未启动<br>
+                3. 组件渲染错误 - JavaScript错误<br>
+                4. 路由问题 - 路由配置错误
+            </div>
+        </div>
+
+        <div class="test-section">
+            <h3>🔧 测试步骤</h3>
+            <div>
+                <button onclick="checkAuth()">1. 检查认证状态</button>
+                <button onclick="testLogin()">2. 测试登录</button>
+                <button onclick="testAPI()">3. 测试API连接</button>
+                <button onclick="testKnowledgeBase()">4. 测试文档库页面</button>
+            </div>
+            <div id="test-results"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>📱 文档库页面预览</h3>
+            <div>
+                <button onclick="loadKnowledgeBase()">加载文档库页面</button>
+                <button onclick="loadWithAuth()">带认证加载</button>
+            </div>
+            <iframe id="knowledge-base-frame" src="about:blank"></iframe>
+        </div>
+
+        <div class="test-section">
+            <h3>🔗 直接链接</h3>
+            <div>
+                <a href="http://localhost:5173/dashboard" target="_blank">📊 文档库页面 (新窗口)</a><br>
+                <a href="http://localhost:5173/login" target="_blank">🔐 登录页面 (新窗口)</a><br>
+                <a href="http://localhost:5173" target="_blank">🏠 首页 (新窗口)</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function checkAuth() {
+            const token = localStorage.getItem('auth_token');
+            const accessToken = localStorage.getItem('access_token');
+            
+            let result = '<div class="status info">';
+            result += '<strong>认证状态检查：</strong><br>';
+            result += `auth_token: ${token ? '✅ 存在' : '❌ 不存在'}<br>`;
+            result += `access_token: ${accessToken ? '✅ 存在' : '❌ 不存在'}<br>`;
+            
+            if (!token && !accessToken) {
+                result += '<span style="color: orange;">⚠️ 没有认证token，需要先登录</span><br>';
+            } else {
+                result += '<span style="color: green;">✅ 有认证token</span><br>';
+            }
+            
+            result += '</div>';
+            document.getElementById('test-results').innerHTML = result;
+        }
+
+        async function testLogin() {
+            const results = document.getElementById('test-results');
+            results.innerHTML = '<div class="status info">正在尝试登录...</div>';
+            
+            try {
+                const response = await fetch('http://localhost:8888/api/v1/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                    },
+                    body: 'username=test@example.com&password=testpassword123'
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    localStorage.setItem('auth_token', data.access_token);
+                    results.innerHTML = '<div class="status success">✅ 登录成功！Token已保存</div>';
+                } else {
+                    results.innerHTML = '<div class="status error">❌ 登录失败: ' + response.status + '</div>';
+                }
+            } catch (error) {
+                results.innerHTML = '<div class="status error">❌ 登录错误: ' + error.message + '</div>';
+            }
+        }
+
+        async function testAPI() {
+            const results = document.getElementById('test-results');
+            results.innerHTML = '<div class="status info">正在测试API连接...</div>';
+            
+            try {
+                const response = await fetch('http://localhost:8888/health');
+                if (response.ok) {
+                    results.innerHTML = '<div class="status success">✅ 后端API连接正常</div>';
+                } else {
+                    results.innerHTML = '<div class="status error">❌ 后端API连接失败: ' + response.status + '</div>';
+                }
+            } catch (error) {
+                results.innerHTML = '<div class="status error">❌ 后端API连接错误: ' + error.message + '</div>';
+            }
+        }
+
+        function testKnowledgeBase() {
+            const iframe = document.getElementById('knowledge-base-frame');
+            const results = document.getElementById('test-results');
+            
+            results.innerHTML = '<div class="status info">正在加载文档库页面...</div>';
+            iframe.src = 'http://localhost:5173/dashboard';
+            
+            iframe.onload = function() {
+                results.innerHTML = '<div class="status success">✅ 文档库页面已加载</div>';
+            };
+            
+            iframe.onerror = function() {
+                results.innerHTML = '<div class="status error">❌ 文档库页面加载失败</div>';
+            };
+        }
+
+        function loadKnowledgeBase() {
+            const iframe = document.getElementById('knowledge-base-frame');
+            iframe.src = 'http://localhost:5173/dashboard';
+        }
+
+        function loadWithAuth() {
+            // 先检查认证状态
+            const token = localStorage.getItem('auth_token');
+            if (!token) {
+                alert('请先登录！点击"测试登录"按钮');
+                return;
+            }
+            
+            const iframe = document.getElementById('knowledge-base-frame');
+            iframe.src = 'http://localhost:5173/dashboard';
+        }
+
+        // 页面加载时自动检查认证状态
+        window.addEventListener('load', function() {
+            checkAuth();
+        });
+    </script>
+</body>
+</html>

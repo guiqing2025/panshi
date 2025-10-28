@@ -43,17 +43,17 @@ curl -X POST http://localhost:5003/batch_convert \
 
 ### 2. scheduler (定时任务调度器)
 
-**功能**：执行定时任务，包括知识库更新、数据清理和备份
+**功能**：执行定时任务，包括文档库更新、数据清理和备份
 
 **定时任务**：
-- 知识库更新：每天凌晨2点
+- 文档库更新：每天凌晨2点
 - 数据清理：每周日凌晨3点
 - 数据备份：每天凌晨4点
 - 健康检查：每5分钟
 
 **环境变量**：
 ```bash
-KNOWLEDGE_BASE_UPDATE_CRON=0 2 * * *    # 知识库更新时间
+KNOWLEDGE_BASE_UPDATE_CRON=0 2 * * *    # 文档库更新时间
 CLEANUP_CRON=0 3 * * 0                  # 清理任务时间
 BACKUP_CRON=0 4 * * *                   # 备份任务时间
 API_URL=http://api:5001                 # Dify API地址

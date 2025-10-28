@@ -1,55 +1,58 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { format } from 'date-fns';
+import { zhCN } from 'date-fns/locale';
 import {
   Box,
+  Typography,
   Card,
   CardContent,
-  Typography,
   Grid,
   Chip,
-  Alert,
-  AlertTitle,
-  LinearProgress,
   IconButton,
   Tooltip,
-  Badge,
+  LinearProgress,
+  CircularProgress,
+  Alert,
+  Button,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
   List,
   ListItem,
   ListItemText,
   ListItemIcon,
   Divider,
   Paper,
-  Switch,
-  FormControlLabel,
-  Button,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Table,
-  TableBody,
-  TableCell,
+  FormControl,
+  InputLabel,
+  Select,
+  MenuItem,
   TableContainer,
+  Table,
   TableHead,
   TableRow,
-  CircularProgress
+  TableCell,
+  TableBody,
+  FormControlLabel,
+  Switch,
+  AlertTitle,
+  Badge
 } from '@mui/material';
 import {
-  Warning,
-  Error,
-  Info,
-  CheckCircle,
-  Timeline,
-  Refresh,
-  Settings,
-  Notifications,
-  Security,
-  Assessment,
+  Error as ErrorIcon,
+  Warning as WarningIcon,
+  Info as InfoIcon,
   TrendingUp,
   TrendingDown,
-  TrendingFlat
+  TrendingFlat,
+  Refresh as RefreshIcon,
+  GetApp as GetAppIcon,
+  Settings as SettingsIcon,
+  CheckCircle as CheckCircleIcon,
+  Notifications,
+  Security as SecurityIcon
 } from '@mui/icons-material';
-import { format } from 'date-fns';
-import { zhCN } from 'date-fns/locale';
 
 // Types
 interface MonitoringMetric {
@@ -338,11 +341,11 @@ const RealTimeMonitor: React.FC<RealTimeMonitorProps> = ({ userId = 'default' })
 
   const getSeverityIcon = (severity: string) => {
     switch (severity) {
-      case 'critical': return <Error />;
-      case 'error': return <Error />;
-      case 'warning': return <Warning />;
-      case 'info': return <Info />;
-      default: return <Info />;
+      case 'critical': return <ErrorIcon />;
+      case 'error': return <ErrorIcon />;
+      case 'warning': return <WarningIcon />;
+      case 'info': return <InfoIcon />;
+      default: return <InfoIcon />;
     }
   };
 
@@ -380,14 +383,14 @@ const RealTimeMonitor: React.FC<RealTimeMonitorProps> = ({ userId = 'default' })
             label="实时更新"
           />
           <Chip
-            icon={isConnected ? <CheckCircle /> : <Error />}
+            icon={isConnected ? <CheckCircleIcon /> : <ErrorIcon />}
             label={isConnected ? '已连接' : '未连接'}
             color={isConnected ? 'success' : 'error'}
             variant="outlined"
           />
           <Button
             variant="outlined"
-            startIcon={<Refresh />}
+            startIcon={<RefreshIcon />}
             onClick={loadInitialData}
             disabled={loading}
           >
@@ -412,7 +415,7 @@ const RealTimeMonitor: React.FC<RealTimeMonitorProps> = ({ userId = 'default' })
               <Chip
                 label={monitoringData.overall_status}
                 color={getStatusColor(monitoringData.overall_status) as any}
-                size="large"
+                size="medium"
               />
             </Box>
             <Box display="flex" alignItems="center" gap={2}>
@@ -539,7 +542,7 @@ const RealTimeMonitor: React.FC<RealTimeMonitorProps> = ({ userId = 'default' })
                 <Typography variant="h6">风险事件</Typography>
                 <Badge badgeContent={riskIncidents.length} color="warning">
                   <IconButton onClick={() => setShowIncidentsDialog(true)}>
-                    <Security />
+                    <SecurityIcon />
                   </IconButton>
                 </Badge>
               </Box>

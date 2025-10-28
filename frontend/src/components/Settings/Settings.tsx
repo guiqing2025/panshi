@@ -1,6 +1,11 @@
 import React from 'react';
-import { Box, Paper, Typography, Divider, FormControl } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import {
+  Box,
+  Paper,
+  Typography,
+  Divider,
+} from '@mui/material';
 import { LanguageSelector } from './LanguageSelector';
 
 export const Settings: React.FC = () => {

@@ -370,9 +370,15 @@ async def get_document_content(
     try:
         from app.services.document_service import document_service
         
+        # 确保文档服务已初始化
+        if not document_service._initialized:
+            await document_service.initialize()
+        
+        from uuid import UUID
+        
         content = await document_service.get_document_content(
-            document_id=document_id,
-            user_id=current_user["id"]
+            user_id=current_user["id"],
+            document_id=UUID(document_id)
         )
         
         if content is None:

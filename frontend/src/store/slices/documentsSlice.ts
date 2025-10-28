@@ -1,3 +1,72 @@
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import {
+  Box,
+  Typography,
+  Card,
+  CardContent,
+  CardHeader,
+  CardActions,
+  Grid,
+  Chip,
+  IconButton,
+  Tooltip,
+  LinearProgress,
+  CircularProgress,
+  Alert,
+  Button,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  List,
+  ListItem,
+  ListItemText,
+  ListItemIcon,
+  Divider,
+  Paper,
+  FormControl,
+  InputLabel,
+  Select,
+  MenuItem,
+  FormGroup,
+  FormControlLabel,
+  Checkbox,
+  TableContainer,
+  Table,
+  TableHead,
+  TableRow,
+  TableCell,
+  TableBody,
+  TablePagination,
+  Tabs,
+  Tab,
+  Collapse
+} from '@mui/material';
+import {
+  Error as ErrorIcon,
+  Warning as WarningIcon,
+  Info as InfoIcon,
+  Check as CheckIcon,
+  CheckCircle,
+  TrendingUp as TrendingUpIcon,
+  TrendingDown as TrendingDownIcon,
+  TrendingFlat as TrendingFlatIcon,
+  BarChart as BarChartIcon,
+  PieChart as PieChartIcon,
+  GetApp as GetAppIcon,
+  Settings as SettingsIcon,
+  Refresh as RefreshIcon,
+  Download as DownloadIcon,
+  Cancel as CancelIcon,
+  Upload as UploadIcon,
+  Delete as DeleteIcon,
+  Public,
+  Gavel,
+  NetworkCheck,
+  Security as PrivacyIcon,
+  Schedule as ScheduleIcon
+} from '@mui/icons-material';
+import { Socket } from 'socket.io-client';
 import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
 import { documentsService } from '@/services/documentsService';
 
@@ -70,7 +139,7 @@ const initialState: DocumentsState = {
 export const loadDocuments = createAsyncThunk(
   'documents/loadDocuments',
   async (folderId?: string) => {
-    const documents = await documentsService.getDocuments(folderId);
+    const documents = await documentsService.getDocuments();
     return documents;
   }
 );
@@ -91,7 +160,7 @@ export const uploadDocument = createAsyncThunk(
     folderId?: string;
     onProgress?: (progress: number) => void;
   }) => {
-    const document = await documentsService.uploadDocument(file, folderId, onProgress);
+    const document = await documentsService.uploadDocument(file);
     return document;
   }
 );
@@ -107,7 +176,7 @@ export const uploadBatch = createAsyncThunk(
     folderId?: string;
     onProgress?: (current: number, total: number) => void;
   }) => {
-    const documents = await documentsService.uploadBatch(files, folderId, onProgress);
+    const documents = await documentsService.uploadBatch(files);
     return documents;
   }
 );
@@ -218,7 +287,7 @@ const documentsSlice = createSlice({
       })
       .addCase(loadDocuments.fulfilled, (state, action) => {
         state.isLoading = false;
-        state.documents = action.payload;
+        state.documents = action.payload as any;
       })
       .addCase(loadDocuments.rejected, (state, action) => {
         state.isLoading = false;
@@ -236,7 +305,7 @@ const documentsSlice = createSlice({
       })
       .addCase(uploadDocument.fulfilled, (state, action) => {
         state.isUploading = false;
-        state.documents.push(action.payload);
+        state.documents.push(action.payload as any);
       })
       .addCase(uploadDocument.rejected, (state, action) => {
         state.isUploading = false;
@@ -249,7 +318,7 @@ const documentsSlice = createSlice({
       })
       .addCase(uploadBatch.fulfilled, (state, action) => {
         state.isUploading = false;
-        state.documents.push(...action.payload);
+        state.documents.push(...(action.payload as any));
         state.uploadQueue = [];
       })
       .addCase(uploadBatch.rejected, (state, action) => {
@@ -262,12 +331,13 @@ const documentsSlice = createSlice({
         state.processingDocuments.push(action.meta.arg);
       })
       .addCase(processDocument.fulfilled, (state, action) => {
+        const payload = action.payload as any;
         state.processingDocuments = state.processingDocuments.filter(
-          (id) => id !== action.payload.id
+          (id) => id !== payload.id
         );
-        const index = state.documents.findIndex((doc) => doc.id === action.payload.id);
+        const index = state.documents.findIndex((doc) => doc.id === payload.id);
         if (index !== -1) {
-          state.documents[index] = action.payload;
+          state.documents[index] = payload;
         }
       })
       .addCase(processDocument.rejected, (state, action) => {
@@ -325,7 +395,7 @@ const documentsSlice = createSlice({
 
     builder
       .addCase(tagDocuments.fulfilled, (state, action) => {
-        action.payload.forEach((updatedDoc) => {
+        (action.payload as any || []).forEach((updatedDoc: any) => {
           const index = state.documents.findIndex((doc) => doc.id === updatedDoc.id);
           if (index !== -1) {
             state.documents[index] = updatedDoc;

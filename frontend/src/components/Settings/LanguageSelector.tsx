@@ -19,7 +19,7 @@ const languages = [
 export const LanguageSelector: React.FC = () => {
   const { t, i18n } = useTranslation();
   const dispatch = useDispatch();
-  const currentLanguage = useSelector((state: RootState) => state.settings.system.language);
+  const currentLanguage = useSelector((state: RootState) => (state.settings as any).system?.language || 'en');
 
   const handleLanguageChange = (event: SelectChangeEvent) => {
     const newLanguage = event.target.value as 'en' | 'zh';

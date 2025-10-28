@@ -1,0 +1,4 @@
+FROM alpine:latest
+RUN apk add --no-cache curl
+EXPOSE 80
+CMD ["sh", "-c", "echo 'DRASS API is running on AWS China ECR' && sleep 3600"]

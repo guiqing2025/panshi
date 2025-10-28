@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CORS修复测试页面</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .success {
+            background-color: #d4edda;
+            border-color: #c3e6cb;
+            color: #155724;
+        }
+        .error {
+            background-color: #f8d7da;
+            border-color: #f5c6cb;
+            color: #721c24;
+        }
+        .info {
+            background-color: #d1ecf1;
+            border-color: #bee5eb;
+            color: #0c5460;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        button:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+        }
+        .result {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 4px;
+            white-space: pre-wrap;
+            font-family: monospace;
+        }
+        .status {
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 CORS修复测试页面</h1>
+        <p>此页面用于测试前端与后端API的CORS连接是否正常工作。</p>
+
+        <div class="test-section info">
+            <div class="status">📋 测试信息</div>
+            <p><strong>前端地址:</strong> http://localhost:5173</p>
+            <p><strong>后端地址:</strong> http://localhost:8888</p>
+            <p><strong>测试时间:</strong> <span id="testTime"></span></p>
+        </div>
+
+        <div class="test-section">
+            <div class="status">🔍 测试1: 后端健康检查</div>
+            <button onclick="testBackendHealth()">测试后端健康状态</button>
+            <div id="healthResult" class="result"></div>
+        </div>
+
+        <div class="test-section">
+            <div class="status">🔐 测试2: 用户登录API</div>
+            <button onclick="testLoginAPI()">测试登录功能</button>
+            <div id="loginResult" class="result"></div>
+        </div>
+
+        <div class="test-section">
+            <div class="status">📄 测试3: 文档列表API</div>
+            <button onclick="testDocumentsAPI()">测试文档列表</button>
+            <div id="documentsResult" class="result"></div>
+        </div>
+
+        <div class="test-section">
+            <div class="status">🤖 测试4: 聊天API</div>
+            <button onclick="testChatAPI()">测试聊天功能</button>
+            <div id="chatResult" class="result"></div>
+        </div>
+
+        <div class="test-section">
+            <div class="status">🔄 测试5: 完整流程测试</div>
+            <button onclick="runFullTest()">运行完整测试</button>
+            <div id="fullTestResult" class="result"></div>
+        </div>
+    </div>
+
+    <script>
+        // 设置测试时间
+        document.getElementById('testTime').textContent = new Date().toLocaleString();
+
+        // 测试后端健康检查
+        async function testBackendHealth() {
+            const resultDiv = document.getElementById('healthResult');
+            resultDiv.textContent = '正在测试后端健康状态...';
+            
+            try {
+                const response = await fetch('http://localhost:8888/health', {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    resultDiv.textContent = '✅ 后端健康检查成功!\n' + JSON.stringify(data, null, 2);
+                    resultDiv.parentElement.className = 'test-section success';
+                } else {
+                    resultDiv.textContent = '❌ 后端健康检查失败: ' + response.status + ' ' + response.statusText;
+                    resultDiv.parentElement.className = 'test-section error';
+                }
+            } catch (error) {
+                resultDiv.textContent = '❌ 后端健康检查错误: ' + error.message;
+                resultDiv.parentElement.className = 'test-section error';
+            }
+        }
+
+        // 测试登录API
+        async function testLoginAPI() {
+            const resultDiv = document.getElementById('loginResult');
+            resultDiv.textContent = '正在测试登录API...';
+            
+            try {
+                const formData = new FormData();
+                formData.append('username', 'test@example.com');
+                formData.append('password', 'testpassword123');
+                
+                const response = await fetch('http://localhost:8888/api/v1/auth/login', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    resultDiv.textContent = '✅ 登录API测试成功!\n' + JSON.stringify(data, null, 2);
+                    resultDiv.parentElement.className = 'test-section success';
+                    // 保存token供后续测试使用
+                    window.authToken = data.access_token;
+                } else {
+                    const errorData = await response.text();
+                    resultDiv.textContent = '❌ 登录API测试失败: ' + response.status + ' ' + response.statusText + '\n' + errorData;
+                    resultDiv.parentElement.className = 'test-section error';
+                }
+            } catch (error) {
+                resultDiv.textContent = '❌ 登录API测试错误: ' + error.message;
+                resultDiv.parentElement.className = 'test-section error';
+            }
+        }
+
+        // 测试文档列表API
+        async function testDocumentsAPI() {
+            const resultDiv = document.getElementById('documentsResult');
+            resultDiv.textContent = '正在测试文档列表API...';
+            
+            if (!window.authToken) {
+                resultDiv.textContent = '❌ 请先运行登录测试获取认证token';
+                resultDiv.parentElement.className = 'test-section error';
+                return;
+            }
+            
+            try {
+                const response = await fetch('http://localhost:8888/api/v1/documents/', {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${window.authToken}`,
+                        'Content-Type': 'application/json',
+                    }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    resultDiv.textContent = '✅ 文档列表API测试成功!\n' + JSON.stringify(data, null, 2);
+                    resultDiv.parentElement.className = 'test-section success';
+                } else {
+                    const errorData = await response.text();
+                    resultDiv.textContent = '❌ 文档列表API测试失败: ' + response.status + ' ' + response.statusText + '\n' + errorData;
+                    resultDiv.parentElement.className = 'test-section error';
+                }
+            } catch (error) {
+                resultDiv.textContent = '❌ 文档列表API测试错误: ' + error.message;
+                resultDiv.parentElement.className = 'test-section error';
+            }
+        }
+
+        // 测试聊天API
+        async function testChatAPI() {
+            const resultDiv = document.getElementById('chatResult');
+            resultDiv.textContent = '正在测试聊天API...';
+            
+            if (!window.authToken) {
+                resultDiv.textContent = '❌ 请先运行登录测试获取认证token';
+                resultDiv.parentElement.className = 'test-section error';
+                return;
+            }
+            
+            try {
+                const response = await fetch('http://localhost:8888/api/v1/test/chat', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${window.authToken}`,
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        message: '你好，请介绍一下数据合规的重要性',
+                        use_rag: true,
+                        max_tokens: 512
+                    })
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    resultDiv.textContent = '✅ 聊天API测试成功!\n' + JSON.stringify(data, null, 2);
+                    resultDiv.parentElement.className = 'test-section success';
+                } else {
+                    const errorData = await response.text();
+                    resultDiv.textContent = '❌ 聊天API测试失败: ' + response.status + ' ' + response.statusText + '\n' + errorData;
+                    resultDiv.parentElement.className = 'test-section error';
+                }
+            } catch (error) {
+                resultDiv.textContent = '❌ 聊天API测试错误: ' + error.message;
+                resultDiv.parentElement.className = 'test-section error';
+            }
+        }
+
+        // 运行完整测试
+        async function runFullTest() {
+            const resultDiv = document.getElementById('fullTestResult');
+            resultDiv.textContent = '正在运行完整测试...';
+            resultDiv.parentElement.className = 'test-section info';
+            
+            let testResults = [];
+            
+            // 测试1: 健康检查
+            try {
+                const healthResponse = await fetch('http://localhost:8888/health');
+                if (healthResponse.ok) {
+                    testResults.push('✅ 后端健康检查: 通过');
+                } else {
+                    testResults.push('❌ 后端健康检查: 失败');
+                }
+            } catch (error) {
+                testResults.push('❌ 后端健康检查: 错误 - ' + error.message);
+            }
+            
+            // 测试2: 登录
+            try {
+                const formData = new FormData();
+                formData.append('username', 'test@example.com');
+                formData.append('password', 'testpassword123');
+                
+                const loginResponse = await fetch('http://localhost:8888/api/v1/auth/login', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (loginResponse.ok) {
+                    const loginData = await loginResponse.json();
+                    window.authToken = loginData.access_token;
+                    testResults.push('✅ 用户登录: 通过');
+                } else {
+                    testResults.push('❌ 用户登录: 失败');
+                }
+            } catch (error) {
+                testResults.push('❌ 用户登录: 错误 - ' + error.message);
+            }
+            
+            // 测试3: 文档列表
+            if (window.authToken) {
+                try {
+                    const docsResponse = await fetch('http://localhost:8888/api/v1/documents/', {
+                        headers: {
+                            'Authorization': `Bearer ${window.authToken}`,
+                        }
+                    });
+                    
+                    if (docsResponse.ok) {
+                        testResults.push('✅ 文档列表API: 通过');
+                    } else {
+                        testResults.push('❌ 文档列表API: 失败');
+                    }
+                } catch (error) {
+                    testResults.push('❌ 文档列表API: 错误 - ' + error.message);
+                }
+            }
+            
+            // 测试4: 聊天API
+            if (window.authToken) {
+                try {
+                    const chatResponse = await fetch('http://localhost:8888/api/v1/test/chat', {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${window.authToken}`,
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            message: '你好',
+                            use_rag: false,
+                            max_tokens: 100
+                        })
+                    });
+                    
+                    if (chatResponse.ok) {
+                        testResults.push('✅ 聊天API: 通过');
+                    } else {
+                        testResults.push('❌ 聊天API: 失败');
+                    }
+                } catch (error) {
+                    testResults.push('❌ 聊天API: 错误 - ' + error.message);
+                }
+            }
+            
+            // 显示结果
+            const passedTests = testResults.filter(result => result.startsWith('✅')).length;
+            const totalTests = testResults.length;
+            
+            resultDiv.textContent = `测试完成! 通过: ${passedTests}/${totalTests}\n\n` + testResults.join('\n');
+            
+            if (passedTests === totalTests) {
+                resultDiv.parentElement.className = 'test-section success';
+            } else {
+                resultDiv.parentElement.className = 'test-section error';
+            }
+        }
+    </script>
+</body>
+</html>

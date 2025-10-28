@@ -28,8 +28,8 @@ class KnowledgeService:
             # For demo purposes, return a default knowledge base
             default_base = {
                 "id": "default-compliance-base",
-                "name": "数据合规知识库",
-                "description": "包含数据保护法规和合规指南的知识库",
+                "name": "数据合规文档库",
+                "description": "包含数据保护法规和合规指南的文档库",
                 "source_count": 0,
                 "total_chunks": 0,
                 "created_at": datetime.now(),
@@ -68,8 +68,8 @@ class KnowledgeService:
                 # Return default base if not found
                 return {
                     "id": "default-compliance-base",
-                    "name": "数据合规知识库",
-                    "description": "包含数据保护法规和合规指南的知识库",
+                    "name": "数据合规文档库",
+                    "description": "包含数据保护法规和合规指南的文档库",
                     "source_count": 0,
                     "total_chunks": 0,
                     "created_at": datetime.now(),

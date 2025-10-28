@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 定时任务调度服务
-负责知识库更新、数据清理、备份等定时任务
+负责文档库更新、数据清理、备份等定时任务
 """
 
 import os
@@ -45,7 +45,7 @@ class TaskScheduler:
     
     def _setup_jobs(self):
         """设置定时任务"""
-        # 知识库更新任务
+        # 文档库更新任务
         if KNOWLEDGE_BASE_UPDATE_CRON:
             self.scheduler.add_job(
                 func=self.update_knowledge_base,
@@ -89,7 +89,7 @@ class TaskScheduler:
         )
     
     def update_knowledge_base(self):
-        """更新知识库任务"""
+        """更新文档库任务"""
         try:
             logger.info("Starting knowledge base update...")
             
@@ -114,7 +114,7 @@ class TaskScheduler:
             else:
                 logger.error(f"Failed to fetch pending documents: {response.status_code}")
             
-            # 触发知识库索引重建
+            # 触发文档库索引重建
             self._rebuild_index()
             
             logger.info("Knowledge base update completed")
@@ -147,7 +147,7 @@ class TaskScheduler:
             logger.error(f"Error processing document {doc.get('id')}: {e}")
     
     def _rebuild_index(self):
-        """重建知识库索引"""
+        """重建文档库索引"""
         try:
             logger.info("Rebuilding knowledge base index...")
             
@@ -260,7 +260,7 @@ class TaskScheduler:
             # 备份数据库
             self._backup_database(backup_timestamp)
             
-            # 备份知识库
+            # 备份文档库
             self._backup_knowledge_base(backup_timestamp)
             
             # 备份配置文件
@@ -291,9 +291,9 @@ class TaskScheduler:
             logger.error(f"Error backing up database: {e}")
     
     def _backup_knowledge_base(self, timestamp: str):
-        """备份知识库"""
+        """备份文档库"""
         try:
-            # 触发知识库备份
+            # 触发文档库备份
             response = requests.post(
                 f"{API_URL}/v1/admin/backup/knowledge-base",
                 json={'timestamp': timestamp},

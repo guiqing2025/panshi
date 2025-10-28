@@ -143,15 +143,14 @@ class ComplianceRAGChain:
         from typing import Any, List, Optional, Dict
         
         class UnifiedLLMWrapper(BaseLanguageModel):
-            llm_service: Any
+            llm_service: Any = None
             model_name: str = "vllm"
             temperature: float = 0.7
             max_tokens: int = 2048
             streaming: bool = True
             
-            def __init__(self, llm_service, **kwargs):
-                super().__init__(**kwargs)
-                self.llm_service = llm_service
+            def __init__(self, llm_service=None, **kwargs):
+                super().__init__(llm_service=llm_service, **kwargs)
             
             @property
             def _llm_type(self) -> str:
@@ -337,21 +336,25 @@ class ComplianceRAGChain:
                     context = "\n\n".join([doc.page_content for doc in docs])
                     
                     # Create enhanced prompt with context
-                    enhanced_query = f"""基于以下知识库文档内容，回答用户问题：
+                    enhanced_query = f"""基于以下文档库内容，回答用户问题：
 
-知识库内容：
+文档库内容：
 {context}
 
 用户问题：{query}
 
-请基于知识库内容提供详细、专业的回答。如果知识库内容不足以回答问题，请说明并基于你的专业知识提供建议。"""
+请基于文档库内容提供详细、专业的回答。如果文档库内容不足以回答问题，请说明并基于你的专业知识提供建议。"""
                     
                     # Use UnifiedLLMService to generate response
                     if self.llm_service:
-                        response = await self.llm_service.generate(enhanced_query, max_tokens=2048)
+                        response_obj = await self.llm_service.generate(enhanced_query, max_tokens=2048)
+
+                        response = response_obj.content if hasattr(response_obj, 'content') else str(response_obj)
                     else:
                         from app.services.llm_service import llm_service
-                        response = await llm_service.generate(enhanced_query, max_tokens=2048)
+                        response_obj = await llm_service.generate(enhanced_query, max_tokens=2048)
+
+                        response = response_obj.content if hasattr(response_obj, 'content') else str(response_obj)
                     
                     return {
                         "answer": response,
@@ -373,21 +376,25 @@ class ComplianceRAGChain:
                     context = "\n\n".join([doc.page_content for doc in docs])
                     
                     # Create enhanced prompt with context
-                    enhanced_query = f"""基于以下知识库文档内容，回答用户问题：
+                    enhanced_query = f"""基于以下文档库内容，回答用户问题：
 
-知识库内容：
+文档库内容：
 {context}
 
 用户问题：{query}
 
-请基于知识库内容提供详细、专业的回答。如果知识库内容不足以回答问题，请说明并基于你的专业知识提供建议。"""
+请基于文档库内容提供详细、专业的回答。如果文档库内容不足以回答问题，请说明并基于你的专业知识提供建议。"""
                     
                     # Use UnifiedLLMService to generate response
                     if self.llm_service:
-                        response = await self.llm_service.generate(enhanced_query, max_tokens=2048)
+                        response_obj = await self.llm_service.generate(enhanced_query, max_tokens=2048)
+
+                        response = response_obj.content if hasattr(response_obj, 'content') else str(response_obj)
                     else:
                         from app.services.llm_service import llm_service
-                        response = await llm_service.generate(enhanced_query, max_tokens=2048)
+                        response_obj = await llm_service.generate(enhanced_query, max_tokens=2048)
+
+                        response = response_obj.content if hasattr(response_obj, 'content') else str(response_obj)
                     
                     return {
                         "answer": response,

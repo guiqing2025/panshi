@@ -1,23 +1,83 @@
-import React from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Box,
   Typography,
-  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardActions,
+  Grid,
+  Chip,
+  IconButton,
+  Tooltip,
   LinearProgress,
+  CircularProgress,
   Alert,
-  Collapse,
+  Button,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  List,
+  ListItem,
+  ListItemText,
+  ListItemIcon,
+  Divider,
+  Paper,
+  FormControl,
+  InputLabel,
+  Select,
+  MenuItem,
+  FormGroup,
+  FormControlLabel,
+  Checkbox,
+  TableContainer,
+  Table,
+  TableHead,
+  TableRow,
+  TableCell,
+  TableBody,
+  TablePagination,
+  Tabs,
+  Tab,
+  Collapse
 } from '@mui/material';
 import {
-  CloudUpload as UploadIcon,
-  Delete as DeleteIcon,
-  Cancel as CancelIcon,
+  Error as ErrorIcon,
+  Warning as WarningIcon,
+  Info as InfoIcon,
+  Check as CheckIcon,
+  CheckCircle,
+  TrendingUp as TrendingUpIcon,
+  TrendingDown as TrendingDownIcon,
+  TrendingFlat as TrendingFlatIcon,
+  BarChart as BarChartIcon,
+  PieChart as PieChartIcon,
+  GetApp as GetAppIcon,
+  Settings as SettingsIcon,
   Refresh as RefreshIcon,
+  Download as DownloadIcon,
+  Cancel as CancelIcon,
+  Upload as UploadIcon,
+  Delete as DeleteIcon,
+  Public,
+  Gavel,
+  NetworkCheck,
+  Schedule as ScheduleIcon
 } from '@mui/icons-material';
+import { Socket } from 'socket.io-client';
 import { TransitionGroup } from 'react-transition-group';
 import { UploadFile } from './hooks/useFileUpload';
 import { UploadProgress } from './UploadProgress';
-import { formatFileSize } from './FileValidator';
 
+// 格式化文件大小
+const formatFileSize = (bytes: number): string => {
+  if (bytes === 0) return '0 Bytes';
+  const k = 1024;
+  const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+};
 interface FileListProps {
   files: UploadFile[];
   isUploading: boolean;

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DRASS - 磐石数据合规分析系统</title>
+    <style>
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .container {
+            text-align: center;
+            background: white;
+            padding: 3rem;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            max-width: 600px;
+            margin: 2rem;
+        }
+        .logo {
+            font-size: 3rem;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 1rem;
+        }
+        .subtitle {
+            font-size: 1.2rem;
+            color: #666;
+            margin-bottom: 2rem;
+        }
+        .status {
+            background: #4CAF50;
+            color: white;
+            padding: 1rem 2rem;
+            border-radius: 25px;
+            font-size: 1.1rem;
+            margin: 2rem 0;
+            display: inline-block;
+        }
+        .info {
+            background: #f5f5f5;
+            padding: 1.5rem;
+            border-radius: 10px;
+            margin: 2rem 0;
+            text-align: left;
+        }
+        .info h3 {
+            color: #333;
+            margin-top: 0;
+        }
+        .info p {
+            color: #666;
+            line-height: 1.6;
+        }
+        .api-test {
+            margin-top: 2rem;
+        }
+        .api-test button {
+            background: #2196F3;
+            color: white;
+            border: none;
+            padding: 1rem 2rem;
+            border-radius: 25px;
+            font-size: 1rem;
+            cursor: pointer;
+            margin: 0.5rem;
+        }
+        .api-test button:hover {
+            background: #1976D2;
+        }
+        .result {
+            margin-top: 1rem;
+            padding: 1rem;
+            border-radius: 5px;
+            display: none;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="logo">🛡️ DRASS</div>
+        <div class="subtitle">磐石数据合规分析系统</div>
+        
+        <div class="status">✅ 系统运行正常</div>
+        
+        <div class="info">
+            <h3>系统信息</h3>
+            <p><strong>部署方式：</strong> AWS ECS + S3 + CloudFront</p>
+            <p><strong>域名：</strong> drass.rockyai.cn</p>
+            <p><strong>API服务：</strong> api.drass.rockyai.cn</p>
+            <p><strong>状态：</strong> 健康运行中</p>
+        </div>
+        
+        <div class="api-test">
+            <h3>API测试</h3>
+            <button onclick="testAPI()">测试API连接</button>
+            <button onclick="testHealth()">健康检查</button>
+            <div id="result" class="result"></div>
+        </div>
+    </div>
+
+    <script>
+        function showResult(message, isSuccess) {
+            const result = document.getElementById('result');
+            result.textContent = message;
+            result.className = 'result ' + (isSuccess ? 'success' : 'error');
+            result.style.display = 'block';
+        }
+
+        async function testAPI() {
+            try {
+                const response = await fetch('/api/health');
+                if (response.ok) {
+                    showResult('✅ API连接成功！', true);
+                } else {
+                    showResult('❌ API响应异常', false);
+                }
+            } catch (error) {
+                showResult('❌ API连接失败: ' + error.message, false);
+            }
+        }
+
+        async function testHealth() {
+            try {
+                const response = await fetch('/health');
+                if (response.ok) {
+                    const text = await response.text();
+                    showResult('✅ 健康检查通过: ' + text, true);
+                } else {
+                    showResult('❌ 健康检查失败', false);
+                }
+            } catch (error) {
+                showResult('❌ 健康检查失败: ' + error.message, false);
+            }
+        }
+    </script>
+</body>
+</html>

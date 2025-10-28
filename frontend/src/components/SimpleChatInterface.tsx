@@ -1,23 +1,30 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
+import { v4 as uuidv4 } from 'uuid';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import rehypeHighlight from 'rehype-highlight';
 import {
   Box,
+  Paper,
   TextField,
   IconButton,
-  Paper,
   Typography,
   Avatar,
-  styled,
   useTheme,
+  CircularProgress,
+  Alert,
+  Button,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
 } from '@mui/material';
+import { styled } from '@mui/material/styles';
 import {
   Send as SendIcon,
   Person as PersonIcon,
   SmartToy as BotIcon,
 } from '@mui/icons-material';
-import { v4 as uuidv4 } from 'uuid';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import rehypeHighlight from 'rehype-highlight';
 
 interface Message {
   id: string;
@@ -145,7 +152,7 @@ const SimpleChatInterface: React.FC = () => {
     const processingMessage = {
       id: `processing-${Date.now()}`,
       role: 'assistant' as const,
-      content: '正在分析您的查询，这可能需要一些时间，请耐心等待...',
+      content: '🔍 正在检索文档库并生成专业分析，这可能需要1-2分钟，请耐心等待...',
       timestamp: new Date(),
       isProcessing: true
     };
@@ -161,34 +168,47 @@ const SimpleChatInterface: React.FC = () => {
           message: inputValue,
           use_rag: true
         }),
-        signal: AbortSignal.timeout(180000), // 设置180秒超时，确保完整回答
+        signal: AbortSignal.timeout(300000), // 设置300秒超时，确保RAG处理完成
       });
 
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
 
-      // 处理JSON响应
+      // 处理JSON响应并模拟流式显示
       const data = await response.json();
       
       // 移除处理中的消息
       setMessages(prev => prev.filter(msg => !msg.isProcessing));
       
-      let content = '';
+      let fullContent = '';
       if (data.status === 'success' && data.response) {
-        content = data.response;
+        fullContent = data.response;
       } else {
-        content = '抱歉，我无法生成有效的回复。请检查LLM服务状态。';
+        fullContent = '抱歉，我无法生成有效的回复。请检查LLM服务状态。';
       }
       
-      // 更新助手消息
-      setMessages(prev =>
-        prev.map(msg =>
-          msg.id === assistantMessageId
-            ? { ...msg, content: content }
-            : msg
-        )
-      );
+      // 模拟流式显示效果
+      let displayedContent = '';
+      const chunkSize = 3; // 每次显示3个字符
+      const delay = 20; // 每次延迟20毫秒
+      
+      for (let i = 0; i < fullContent.length; i += chunkSize) {
+        const chunk = fullContent.slice(i, i + chunkSize);
+        displayedContent += chunk;
+        
+        // 更新显示内容
+        setMessages(prev =>
+          prev.map(msg =>
+            msg.id === assistantMessageId
+              ? { ...msg, content: displayedContent }
+              : msg
+          )
+        );
+        
+        // 添加延迟以模拟流式效果
+        await new Promise(resolve => setTimeout(resolve, delay));
+      }
     } catch (error) {
       console.error('Error sending message:', error);
       

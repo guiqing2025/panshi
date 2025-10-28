@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Skill格式转换测试页面</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .success {
+            background-color: #d4edda;
+            border-color: #c3e6cb;
+            color: #155724;
+        }
+        .error {
+            background-color: #f8d7da;
+            border-color: #f5c6cb;
+            color: #721c24;
+        }
+        .info {
+            background-color: #d1ecf1;
+            border-color: #bee5eb;
+            color: #0c5460;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        button:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+        }
+        .result {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 4px;
+            white-space: pre-wrap;
+            font-family: monospace;
+            background-color: #f8f9fa;
+            border: 1px solid #dee2e6;
+        }
+        .status {
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        textarea {
+            width: 100%;
+            height: 200px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-family: Arial, sans-serif;
+        }
+        select {
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            margin: 5px;
+        }
+        .skill-output {
+            background-color: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 15px;
+            margin-top: 10px;
+        }
+        .skill-step {
+            background-color: white;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 10px;
+            margin: 5px 0;
+        }
+        .skill-tool {
+            background-color: #e3f2fd;
+            border: 1px solid #bbdefb;
+            border-radius: 4px;
+            padding: 10px;
+            margin: 5px 0;
+        }
+        .skill-metric {
+            background-color: #f3e5f5;
+            border: 1px solid #e1bee7;
+            border-radius: 4px;
+            padding: 10px;
+            margin: 5px 0;
+        }
+        .skill-checklist {
+            background-color: #e8f5e8;
+            border: 1px solid #c8e6c9;
+            border-radius: 4px;
+            padding: 10px;
+            margin: 5px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔧 Skill格式转换测试页面</h1>
+            <p>此页面用于测试数据合规分析助手的Skill格式转换功能。</p>
+        </div>
+
+        <div class="test-section info">
+            <div class="status">📋 测试信息</div>
+            <p><strong>前端地址:</strong> http://localhost:5173</p>
+            <p><strong>后端地址:</strong> http://localhost:8888</p>
+            <p><strong>测试时间:</strong> <span id="testTime"></span></p>
+        </div>
+
+        <div class="test-section">
+            <div class="status">🔍 测试1: 后端健康检查</div>
+            <button onclick="testBackendHealth()">测试后端健康状态</button>
+            <div id="healthResult" class="result"></div>
+        </div>
+
+        <div class="test-section">
+            <div class="status">🔐 测试2: 用户登录</div>
+            <button onclick="testLogin()">测试登录功能</button>
+            <div id="loginResult" class="result"></div>
+        </div>
+
+        <div class="test-section">
+            <div class="status">🔄 测试3: Skill格式转换</div>
+            <div>
+                <label for="skillType">技能类型:</label>
+                <select id="skillType">
+                    <option value="analysis">分析类</option>
+                    <option value="assessment">评估类</option>
+                    <option value="recommendation">建议类</option>
+                    <option value="implementation">实施类</option>
+                    <option value="monitoring">监控类</option>
+                    <option value="reporting">报告类</option>
+                </select>
+            </div>
+            <div>
+                <label for="testContent">测试内容:</label>
+                <textarea id="testContent" placeholder="请输入要转换的内容..."># 数据合规分析报告
+
+## 1. 数据收集与整理
+- 收集所有相关数据源
+- 整理数据格式和结构
+- 验证数据完整性
+
+## 2. 合规要求识别
+- 识别适用的法律法规
+- 分析合规要求
+- 确定合规标准
+
+## 3. 风险点分析
+- 识别潜在风险点
+- 评估风险等级
+- 分析风险影响
+
+## 4. 合规性评估
+- 评估当前合规状态
+- 识别合规差距
+- 制定改进计划
+
+## 5. 结果总结与建议
+- 总结分析结果
+- 提供改进建议
+- 制定实施计划</textarea>
+            </div>
+            <button onclick="testSkillConversion()">转换为Skill格式</button>
+            <div id="skillResult" class="result"></div>
+        </div>
+
+        <div class="test-section">
+            <div class="status">📊 测试4: 内容分析</div>
+            <button onclick="testContentAnalysis()">分析内容特征</button>
+            <div id="analysisResult" class="result"></div>
+        </div>
+
+        <div class="test-section">
+            <div class="status">🎯 测试5: 完整流程测试</div>
+            <button onclick="runFullTest()">运行完整测试</button>
+            <div id="fullTestResult" class="result"></div>
+        </div>
+    </div>
+
+    <script>
+        // 设置测试时间
+        document.getElementById('testTime').textContent = new Date().toLocaleString();
+
+        let authToken = null;
+
+        // 测试后端健康检查
+        async function testBackendHealth() {
+            const resultDiv = document.getElementById('healthResult');
+            resultDiv.textContent = '正在测试后端健康状态...';
+            
+            try {
+                const response = await fetch('http://localhost:8888/health', {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    resultDiv.textContent = '✅ 后端健康检查成功!\n' + JSON.stringify(data, null, 2);
+                    resultDiv.parentElement.className = 'test-section success';
+                } else {
+                    resultDiv.textContent = '❌ 后端健康检查失败: ' + response.status + ' ' + response.statusText;
+                    resultDiv.parentElement.className = 'test-section error';
+                }
+            } catch (error) {
+                resultDiv.textContent = '❌ 后端健康检查错误: ' + error.message;
+                resultDiv.parentElement.className = 'test-section error';
+            }
+        }
+
+        // 测试登录
+        async function testLogin() {
+            const resultDiv = document.getElementById('loginResult');
+            resultDiv.textContent = '正在测试登录功能...';
+            
+            try {
+                const formData = new FormData();
+                formData.append('username', 'test@example.com');
+                formData.append('password', 'testpassword123');
+                
+                const response = await fetch('http://localhost:8888/api/v1/auth/login', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    authToken = data.access_token;
+                    resultDiv.textContent = '✅ 登录成功!\nToken: ' + authToken.substring(0, 50) + '...';
+                    resultDiv.parentElement.className = 'test-section success';
+                } else {
+                    const errorData = await response.text();
+                    resultDiv.textContent = '❌ 登录失败: ' + response.status + ' ' + response.statusText + '\n' + errorData;
+                    resultDiv.parentElement.className = 'test-section error';
+                }
+            } catch (error) {
+                resultDiv.textContent = '❌ 登录错误: ' + error.message;
+                resultDiv.parentElement.className = 'test-section error';
+            }
+        }
+
+        // 测试Skill格式转换
+        async function testSkillConversion() {
+            const resultDiv = document.getElementById('skillResult');
+            resultDiv.textContent = '正在测试Skill格式转换...';
+            
+            if (!authToken) {
+                resultDiv.textContent = '❌ 请先登录获取认证token';
+                resultDiv.parentElement.className = 'test-section error';
+                return;
+            }
+            
+            try {
+                const content = document.getElementById('testContent').value;
+                const skillType = document.getElementById('skillType').value;
+                
+                const response = await fetch('http://localhost:8888/api/v1/skill-format/convert-chat-response', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        chat_response: content,
+                        skill_type: skillType,
+                    })
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data.status === 'success') {
+                        resultDiv.textContent = '✅ Skill格式转换成功!\n';
+                        resultDiv.innerHTML += formatSkillOutput(data.skill_output);
+                        resultDiv.parentElement.className = 'test-section success';
+                    } else {
+                        resultDiv.textContent = '❌ 转换失败: ' + data.message;
+                        resultDiv.parentElement.className = 'test-section error';
+                    }
+                } else {
+                    const errorData = await response.text();
+                    resultDiv.textContent = '❌ 转换失败: ' + response.status + ' ' + response.statusText + '\n' + errorData;
+                    resultDiv.parentElement.className = 'test-section error';
+                }
+            } catch (error) {
+                resultDiv.textContent = '❌ 转换错误: ' + error.message;
+                resultDiv.parentElement.className = 'test-section error';
+            }
+        }
+
+        // 测试内容分析
+        async function testContentAnalysis() {
+            const resultDiv = document.getElementById('analysisResult');
+            resultDiv.textContent = '正在分析内容特征...';
+            
+            if (!authToken) {
+                resultDiv.textContent = '❌ 请先登录获取认证token';
+                resultDiv.parentElement.className = 'test-section error';
+                return;
+            }
+            
+            try {
+                const content = document.getElementById('testContent').value;
+                
+                const response = await fetch('http://localhost:8888/api/v1/skill-format/analyze-content', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        content: content,
+                    })
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data.status === 'success') {
+                        resultDiv.textContent = '✅ 内容分析成功!\n';
+                        resultDiv.innerHTML += formatAnalysisResult(data);
+                        resultDiv.parentElement.className = 'test-section success';
+                    } else {
+                        resultDiv.textContent = '❌ 分析失败: ' + data.message;
+                        resultDiv.parentElement.className = 'test-section error';
+                    }
+                } else {
+                    const errorData = await response.text();
+                    resultDiv.textContent = '❌ 分析失败: ' + response.status + ' ' + response.statusText + '\n' + errorData;
+                    resultDiv.parentElement.className = 'test-section error';
+                }
+            } catch (error) {
+                resultDiv.textContent = '❌ 分析错误: ' + error.message;
+                resultDiv.parentElement.className = 'test-section error';
+            }
+        }
+
+        // 运行完整测试
+        async function runFullTest() {
+            const resultDiv = document.getElementById('fullTestResult');
+            resultDiv.textContent = '正在运行完整测试...';
+            resultDiv.parentElement.className = 'test-section info';
+            
+            let testResults = [];
+            
+            // 测试1: 健康检查
+            try {
+                const healthResponse = await fetch('http://localhost:8888/health');
+                if (healthResponse.ok) {
+                    testResults.push('✅ 后端健康检查: 通过');
+                } else {
+                    testResults.push('❌ 后端健康检查: 失败');
+                }
+            } catch (error) {
+                testResults.push('❌ 后端健康检查: 错误 - ' + error.message);
+            }
+            
+            // 测试2: 登录
+            try {
+                const formData = new FormData();
+                formData.append('username', 'test@example.com');
+                formData.append('password', 'testpassword123');
+                
+                const loginResponse = await fetch('http://localhost:8888/api/v1/auth/login', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (loginResponse.ok) {
+                    const loginData = await loginResponse.json();
+                    authToken = loginData.access_token;
+                    testResults.push('✅ 用户登录: 通过');
+                } else {
+                    testResults.push('❌ 用户登录: 失败');
+                }
+            } catch (error) {
+                testResults.push('❌ 用户登录: 错误 - ' + error.message);
+            }
+            
+            // 测试3: Skill格式转换
+            if (authToken) {
+                try {
+                    const content = document.getElementById('testContent').value;
+                    const skillType = document.getElementById('skillType').value;
+                    
+                    const convertResponse = await fetch('http://localhost:8888/api/v1/skill-format/convert-chat-response', {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${authToken}`,
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            chat_response: content,
+                            skill_type: skillType,
+                        })
+                    });
+                    
+                    if (convertResponse.ok) {
+                        const convertData = await convertResponse.json();
+                        if (convertData.status === 'success') {
+                            testResults.push('✅ Skill格式转换: 通过');
+                        } else {
+                            testResults.push('❌ Skill格式转换: 失败 - ' + convertData.message);
+                        }
+                    } else {
+                        testResults.push('❌ Skill格式转换: 失败');
+                    }
+                } catch (error) {
+                    testResults.push('❌ Skill格式转换: 错误 - ' + error.message);
+                }
+            }
+            
+            // 测试4: 内容分析
+            if (authToken) {
+                try {
+                    const content = document.getElementById('testContent').value;
+                    
+                    const analysisResponse = await fetch('http://localhost:8888/api/v1/skill-format/analyze-content', {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${authToken}`,
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            content: content,
+                        })
+                    });
+                    
+                    if (analysisResponse.ok) {
+                        const analysisData = await analysisResponse.json();
+                        if (analysisData.status === 'success') {
+                            testResults.push('✅ 内容分析: 通过');
+                        } else {
+                            testResults.push('❌ 内容分析: 失败 - ' + analysisData.message);
+                        }
+                    } else {
+                        testResults.push('❌ 内容分析: 失败');
+                    }
+                } catch (error) {
+                    testResults.push('❌ 内容分析: 错误 - ' + error.message);
+                }
+            }
+            
+            // 显示结果
+            const passedTests = testResults.filter(result => result.startsWith('✅')).length;
+            const totalTests = testResults.length;
+            
+            resultDiv.textContent = `测试完成! 通过: ${passedTests}/${totalTests}\n\n` + testResults.join('\n');
+            
+            if (passedTests === totalTests) {
+                resultDiv.parentElement.className = 'test-section success';
+            } else {
+                resultDiv.parentElement.className = 'test-section error';
+            }
+        }
+
+        // 格式化Skill输出
+        function formatSkillOutput(skillOutput) {
+            let html = '<div class="skill-output">';
+            html += `<h3>${skillOutput.skill_name}</h3>`;
+            html += `<p><strong>类型:</strong> ${skillOutput.skill_type}</p>`;
+            html += `<p><strong>描述:</strong> ${skillOutput.description}</p>`;
+            html += `<p><strong>目标:</strong> ${skillOutput.objective}</p>`;
+            
+            if (skillOutput.steps && skillOutput.steps.length > 0) {
+                html += '<h4>实施步骤:</h4>';
+                skillOutput.steps.forEach((step, index) => {
+                    html += `<div class="skill-step">`;
+                    html += `<strong>步骤 ${index + 1}:</strong> ${step.title}<br>`;
+                    html += `<strong>描述:</strong> ${step.description}<br>`;
+                    html += `<strong>行动:</strong> ${step.action}<br>`;
+                    html += `<strong>预期结果:</strong> ${step.expected_outcome}<br>`;
+                    if (step.tools && step.tools.length > 0) {
+                        html += `<strong>工具:</strong> ${step.tools.join(', ')}<br>`;
+                    }
+                    html += `</div>`;
+                });
+            }
+            
+            if (skillOutput.tools && skillOutput.tools.length > 0) {
+                html += '<h4>所需工具:</h4>';
+                skillOutput.tools.forEach((tool, index) => {
+                    html += `<div class="skill-tool">`;
+                    html += `<strong>${tool.name}</strong><br>`;
+                    html += `<strong>类型:</strong> ${tool.type}<br>`;
+                    html += `<strong>描述:</strong> ${tool.description}<br>`;
+                    html += `<strong>使用方法:</strong> ${tool.usage}<br>`;
+                    html += `</div>`;
+                });
+            }
+            
+            if (skillOutput.metrics && skillOutput.metrics.length > 0) {
+                html += '<h4>关键指标:</h4>';
+                skillOutput.metrics.forEach((metric, index) => {
+                    html += `<div class="skill-metric">`;
+                    html += `<strong>${metric.name}:</strong> ${metric.value} ${metric.unit || ''}<br>`;
+                    html += `<strong>状态:</strong> ${metric.status}<br>`;
+                    html += `<strong>描述:</strong> ${metric.description}<br>`;
+                    html += `</div>`;
+                });
+            }
+            
+            if (skillOutput.checklist && skillOutput.checklist.length > 0) {
+                html += '<h4>检查清单:</h4>';
+                skillOutput.checklist.forEach((item, index) => {
+                    html += `<div class="skill-checklist">`;
+                    html += `<strong>${item.title}</strong><br>`;
+                    html += `<strong>描述:</strong> ${item.description}<br>`;
+                    html += `<strong>必需:</strong> ${item.required ? '是' : '否'}<br>`;
+                    html += `<strong>完成:</strong> ${item.completed ? '是' : '否'}<br>`;
+                    html += `</div>`;
+                });
+            }
+            
+            html += '</div>';
+            return html;
+        }
+
+        // 格式化分析结果
+        function formatAnalysisResult(analysisData) {
+            let html = '<div class="skill-output">';
+            html += '<h4>内容特征:</h4>';
+            html += `<p><strong>内容长度:</strong> ${analysisData.analysis.content_length} 字符</p>`;
+            html += `<p><strong>建议技能类型:</strong> ${analysisData.analysis.suggested_skill_type}</p>`;
+            html += `<p><strong>复杂度等级:</strong> ${analysisData.analysis.complexity_level}</p>`;
+            html += `<p><strong>预估时间:</strong> ${analysisData.analysis.estimated_duration}</p>`;
+            
+            html += '<h4>内容检测:</h4>';
+            html += `<p><strong>包含步骤:</strong> ${analysisData.analysis.has_steps ? '是' : '否'}</p>`;
+            html += `<p><strong>包含工具:</strong> ${analysisData.analysis.has_tools ? '是' : '否'}</p>`;
+            html += `<p><strong>包含指标:</strong> ${analysisData.analysis.has_metrics ? '是' : '否'}</p>`;
+            html += `<p><strong>包含检查清单:</strong> ${analysisData.analysis.has_checklist ? '是' : '否'}</p>`;
+            
+            if (analysisData.suggestions && analysisData.suggestions.length > 0) {
+                html += '<h4>改进建议:</h4>';
+                html += '<ul>';
+                analysisData.suggestions.forEach(suggestion => {
+                    html += `<li>${suggestion}</li>`;
+                });
+                html += '</ul>';
+            }
+            
+            html += '</div>';
+            return html;
+        }
+    </script>
+</body>
+</html>

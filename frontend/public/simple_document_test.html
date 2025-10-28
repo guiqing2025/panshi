@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>简单文档测试</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .test { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        .success { background-color: #d4edda; border-color: #c3e6cb; }
+        .error { background-color: #f8d7da; border-color: #f5c6cb; }
+        button { padding: 10px 20px; margin: 5px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <h1>简单文档模块测试</h1>
+    
+    <div class="test">
+        <h3>测试1: 后端连接</h3>
+        <button onclick="testBackend()">测试后端</button>
+        <div id="backend-result"></div>
+    </div>
+    
+    <div class="test">
+        <h3>测试2: 文档API</h3>
+        <button onclick="testDocuments()">测试文档API</button>
+        <div id="doc-result"></div>
+    </div>
+    
+    <div class="test">
+        <h3>测试3: 前端路由</h3>
+        <button onclick="goToDashboard()">前往文档页面</button>
+        <div id="route-result"></div>
+    </div>
+
+    <script>
+        async function testBackend() {
+            const result = document.getElementById('backend-result');
+            try {
+                const response = await fetch('http://localhost:8888/api/v1/health');
+                if (response.ok) {
+                    result.innerHTML = '<div class="success">✅ 后端连接正常</div>';
+                } else {
+                    result.innerHTML = '<div class="error">❌ 后端连接失败</div>';
+                }
+            } catch (error) {
+                result.innerHTML = '<div class="error">❌ 后端连接错误: ' + error.message + '</div>';
+            }
+        }
+
+        async function testDocuments() {
+            const result = document.getElementById('doc-result');
+            try {
+                // 先登录获取token
+                const loginResponse = await fetch('http://localhost:8888/api/v1/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: 'username=test@example.com&password=testpassword123'
+                });
+                
+                if (!loginResponse.ok) {
+                    result.innerHTML = '<div class="error">❌ 登录失败</div>';
+                    return;
+                }
+                
+                const loginData = await loginResponse.json();
+                const token = loginData.access_token;
+                
+                // 获取文档列表
+                const docResponse = await fetch('http://localhost:8888/api/v1/documents/', {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                
+                if (docResponse.ok) {
+                    const documents = await docResponse.json();
+                    result.innerHTML = '<div class="success">✅ 文档API正常，找到 ' + documents.length + ' 个文档</div>';
+                } else {
+                    result.innerHTML = '<div class="error">❌ 文档API失败</div>';
+                }
+            } catch (error) {
+                result.innerHTML = '<div class="error">❌ 文档API错误: ' + error.message + '</div>';
+            }
+        }
+
+        function goToDashboard() {
+            const result = document.getElementById('route-result');
+            const dashboardUrl = window.location.origin + '/dashboard';
+            result.innerHTML = '<div class="success">✅ 正在跳转到: <a href="' + dashboardUrl + '" target="_blank">' + dashboardUrl + '</a></div>';
+        }
+
+        // 页面加载时自动测试
+        window.addEventListener('load', function() {
+            testBackend();
+        });
+    </script>
+</body>
+</html>

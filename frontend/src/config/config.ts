@@ -38,7 +38,7 @@ class ConfigManager {
   private loadConfig(): AppConfig {
     // Check environment variables first, then use defaults
     const baseUrl = import.meta.env.VITE_BASE_URL || 'http://localhost';
-    const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8888';  // Changed to 8888
+    const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8888';  // 修复为正确的后端端口
     const llmUrl = import.meta.env.VITE_LLM_URL || 'http://localhost:8001';
     const embeddingUrl = import.meta.env.VITE_EMBEDDING_URL || 'http://localhost:8010';  // Updated to 8010
     const rerankingUrl = import.meta.env.VITE_RERANKING_URL || 'http://localhost:8012';  // Updated to 8012

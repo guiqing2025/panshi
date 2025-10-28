@@ -11,22 +11,22 @@ import {
   Tooltip,
   Paper,
   Typography,
-  Button,
+  // Button, // 移除未使用的导入
   Collapse,
   Grid,
   Autocomplete,
-  DatePicker,
+  // DatePicker, // 移除未使用的导入，使用TextField代替
 } from '@mui/material';
 import {
   Search as SearchIcon,
   FilterList as FilterIcon,
   Clear as ClearIcon,
-  ExpandMore as ExpandMoreIcon,
-  ExpandLess as ExpandLessIcon,
+  // ExpandMore as ExpandMoreIcon, // 移除未使用的导入
+  // ExpandLess as ExpandLessIcon, // 移除未使用的导入
 } from '@mui/icons-material';
-import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
-import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
-import { zhCN } from 'date-fns/locale';
+// import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider'; // 移除未使用的导入
+// import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns'; // 移除未使用的导入
+// import { zhCN } from 'date-fns/locale'; // 移除未使用的导入
 
 // 过滤器类型定义
 export interface LogFilter {
@@ -69,7 +69,7 @@ const LogFilter: React.FC<LogFilterProps> = ({
     });
   };
 
-  const handleDateRangeChange = (field: 'start' | 'end', value: Date | null) => {
+  const handleDateRangeChange = (field: 'start' | 'end', value: string | Date | null) => {
     onFilterChange({
       ...filter,
       dateRange: {
@@ -95,7 +95,7 @@ const LogFilter: React.FC<LogFilterProps> = ({
   const activeFilterCount = getActiveFilterCount();
 
   return (
-    <LocalizationProvider dateAdapter={AdapterDateFns} adapterLocale={zhCN}>
+    <Box>
       <Paper sx={{ p: 2, mb: 2 }}>
         {/* 基础过滤器 */}
         <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap', mb: 2 }}>
@@ -230,31 +230,27 @@ const LogFilter: React.FC<LogFilterProps> = ({
               
               <Grid item xs={12} sm={6} md={3}>
                 <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-                  <DatePicker
+                  <TextField
                     label="开始日期"
-                    value={filter.dateRange.start}
-                    onChange={(value) => handleDateRangeChange('start', value)}
-                    slotProps={{
-                      textField: {
-                        size: 'small',
-                        fullWidth: true,
-                      },
-                    }}
+                    type="date"
+                    value={filter.dateRange.start || ''}
+                    onChange={(e) => handleDateRangeChange('start', e.target.value)}
+                    size="small"
+                    fullWidth
+                    InputLabelProps={{ shrink: true }}
                   />
                 </Box>
               </Grid>
               
               <Grid item xs={12} sm={6} md={3}>
-                <DatePicker
+                <TextField
                   label="结束日期"
-                  value={filter.dateRange.end}
-                  onChange={(value) => handleDateRangeChange('end', value)}
-                  slotProps={{
-                    textField: {
-                      size: 'small',
-                      fullWidth: true,
-                    },
-                  }}
+                  type="date"
+                  value={filter.dateRange.end || ''}
+                  onChange={(e) => handleDateRangeChange('end', e.target.value)}
+                  size="small"
+                  fullWidth
+                  InputLabelProps={{ shrink: true }}
                 />
               </Grid>
             </Grid>
@@ -326,7 +322,7 @@ const LogFilter: React.FC<LogFilterProps> = ({
           </Box>
         )}
       </Paper>
-    </LocalizationProvider>
+    </Box>
   );
 };
 

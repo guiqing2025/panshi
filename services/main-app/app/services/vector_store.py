@@ -21,7 +21,9 @@ class VectorStoreService:
         """Initialize the vector store (async for lifespan)"""
         if not self._initialized:
             self._initialize_store()
-            self._initialized = True
+            # 只有成功初始化才设置标志
+            if self.vector_store is not None:
+                self._initialized = True
     
     def _initialize_store(self):
         """Initialize the vector store based on configuration"""
@@ -108,8 +110,11 @@ class VectorStoreService:
         """Add documents to the vector store"""
         try:
             if not self.vector_store:
-                logger.error("Vector store not initialized")
-                return []
+                logger.warning("Vector store not initialized, attempting to initialize...")
+                self._initialize_store()
+                if not self.vector_store:
+                    logger.error("Vector store initialization failed")
+                    return []
             
             # Convert to LangChain Document format
             from langchain.schema import Document
@@ -128,7 +133,7 @@ class VectorStoreService:
             
         except Exception as e:
             logger.error(f"Error adding documents: {e}")
-            return False
+            return []
     
     async def search(
         self,
@@ -239,3 +244,6 @@ class VectorStoreService:
 
 # Singleton instance
 vector_store_service = VectorStoreService()
+
+# Export for backward compatibility
+vector_store = vector_store_service

@@ -223,17 +223,25 @@ class AuthService {
 
   // Validate token and get user info
   async validateToken(token: string): Promise<User> {
-    const response = await fetch(`${getApiUrl('backendUrl')}/api/v1/auth/me`, {
-      headers: {
-        'Authorization': `Bearer ${token}`,
-      },
-    });
+    try {
+      const response = await fetch(`${getApiUrl('backendUrl')}/api/v1/auth/me`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+      });
 
-    if (!response.ok) {
-      throw new Error('Invalid token');
+      if (!response.ok) {
+        // 如果token无效，清除本地存储
+        this.logout();
+        throw new Error('Invalid token');
+      }
+
+      return response.json();
+    } catch (error) {
+      // 清除无效token
+      this.logout();
+      throw error;
     }
-
-    return response.json();
   }
 }
 

@@ -49,11 +49,12 @@ export const createBedrockTheme = (mode: 'light' | 'dark' = 'light') => {
   return createTheme({
     ...baseTheme,
     // 扩展主题以支持自定义属性
-    customPalette: {
+    palette: {
+      ...baseTheme.palette,
       bedrock: mode === 'light' ? bedrockColors : bedrockDarkColors,
       gradients,
     },
-  });
+  } as any);
 };
 
 /**

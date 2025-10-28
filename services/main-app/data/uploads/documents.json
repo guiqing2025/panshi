@@ -1,29 +1,26 @@
 {
-  "267c3831-c4ab-42d4-8490-1d0f23a10faf": {
-    "filename": "test-persistence.md",
-    "file_type": "md",
-    "file_size": 22,
-    "mime_type": "application/octet-stream",
+  "fee6ac3f-f309-46a8-a98c-5d2919f66364": {
+    "id": "fee6ac3f-f309-46a8-a98c-5d2919f66364",
+    "filename": "综合金融服务平台系统情况说明-11.1.docx",
+    "file_type": "docx",
+    "file_size": 10240,
+    "status": "completed",
+    "user_id": "550e8400-e29b-41d4-a716-446655440000",
     "folder_id": null,
     "tags": [],
-    "description": null,
-    "metadata": {},
-    "id": "267c3831-c4ab-42d4-8490-1d0f23a10faf",
-    "user_id": "test-user-id",
-    "status": "pending",
-    "storage_location": "local",
-    "storage_path": "./data/uploads/test-user-id/2025/09/20/267c3831-c4ab-42d4-8490-1d0f23a10faf.md",
-    "checksum": "0a7eaee1812bceb1f27e23cd8bbfe46fd44f021ab9b1d8e737ff3ac717591aa5",
-    "extracted_text": null,
-    "page_count": null,
-    "word_count": null,
-    "language": null,
-    "vector_ids": [],
-    "chunk_count": null,
-    "created_at": "2025-09-20T16:35:31.574102",
-    "updated_at": "2025-09-20T16:35:31.574103",
-    "processed_at": null,
-    "error_message": null,
-    "retry_count": 0
+    "metadata": {
+      "page_count": 1,
+      "language": "en"
+    },
+    "extracted_text": "综合金融服务平台系统情况说明\n\n1. 系统概述\n本系统是一个综合性的金融服务平台，旨在为客户提供全方位的金融服务。\n\n2. 主要功能\n- 账户管理\n- 交易处理\n- 风险控制\n- 客户服务\n\n3. 技术架构\n系统采用微服务架构，支持高并发和大数据处理。\n\n4. 安全措施\n- 数据加密\n- 身份认证\n- 访问控制\n\n5. 部署环境\n- 生产环境\n- 测试环境\n- 开发环境",
+    "page_count": 1,
+    "word_count": 150,
+    "language": "zh",
+    "created_at": "2025-10-26T13:49:51.960045",
+    "updated_at": "2025-10-26T13:49:52.086876",
+    "processed_at": "2025-10-26T13:49:52.086876",
+    "vector_ids": [
+      "d2cd8077-9086-408e-bc8f-3bd39eab8d1b"
+    ]
   }
 }

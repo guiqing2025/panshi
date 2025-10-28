@@ -10,6 +10,12 @@ export interface User {
   avatar?: string;
   createdAt: string;
   updatedAt: string;
+  user?: {
+    id: string;
+    email: string;
+    name: string;
+  };
+  token?: string;
 }
 
 export interface Message {
@@ -33,6 +39,8 @@ export interface Document {
   uploadedBy: string;
   status: 'pending' | 'processing' | 'completed' | 'failed';
   metadata?: Record<string, any>;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface KnowledgeBaseItem {
@@ -60,4 +68,63 @@ export interface ApiResponse<T = any> {
   data?: T;
   error?: string;
   message?: string;
+}
+
+export interface KnowledgeBase {
+  id: string;
+  name: string;
+  description: string;
+  sources: KnowledgeBaseSource[];
+  vectorStore: VectorStore;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface KnowledgeBaseSource {
+  id: string;
+  type: 'document' | 'url' | 'text';
+  name: string;
+  content: string;
+  metadata: Record<string, any>;
+}
+
+export interface VectorStore {
+  id: string;
+  name: string;
+  type: string;
+  config: Record<string, any>;
+}
+
+export interface SearchResult {
+  id: string;
+  content: string;
+  score: number;
+  metadata: {
+    source: string;
+    documentId: string;
+    pageNumber?: number;
+    chunkIndex: number;
+    chunk: number;
+    page?: number;
+  };
+}
+
+export interface ProcessingResult {
+  id: string;
+  status: 'pending' | 'processing' | 'completed' | 'failed';
+  result?: any;
+  error?: string;
+}
+
+export interface FileUploadDialogProps {
+  open: boolean;
+  onClose: () => void;
+  onUploadSuccess?: (uploadedFiles: any[]) => void;
+}
+
+export interface StatusBadgeProps {
+  status: 'success' | 'warning' | 'error' | 'info' | 'pending';
+  variant?: 'filled' | 'outlined' | 'text';
+  size?: 'small' | 'medium' | 'large';
+  children?: React.ReactNode;
 }

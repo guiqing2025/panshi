@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>前端诊断工具</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        .success { background-color: #d4edda; color: #155724; }
+        .error { background-color: #f8d7da; color: #721c24; }
+        .warning { background-color: #fff3cd; color: #856404; }
+        .info { background-color: #d1ecf1; color: #0c5460; }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover { background-color: #0056b3; }
+        .test-section {
+            border: 1px solid #ddd;
+            margin: 10px 0;
+            padding: 15px;
+            border-radius: 4px;
+        }
+        iframe {
+            width: 100%;
+            height: 400px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 前端诊断工具</h1>
+        
+        <div class="test-section">
+            <h3>🔐 认证状态检查</h3>
+            <div id="auth-status"></div>
+            <button onclick="checkAuth()">检查认证状态</button>
+            <button onclick="clearAuth()">清除认证</button>
+            <button onclick="testLogin()">测试登录</button>
+        </div>
+
+        <div class="test-section">
+            <h3>🌐 页面测试</h3>
+            <div id="page-status"></div>
+            <button onclick="testPages()">测试所有页面</button>
+        </div>
+
+        <div class="test-section">
+            <h3>📊 服务状态</h3>
+            <div id="service-status"></div>
+            <button onclick="checkServices()">检查服务状态</button>
+        </div>
+
+        <div class="test-section">
+            <h3>🔧 页面预览</h3>
+            <div>
+                <label for="url-select">选择页面:</label>
+                <select id="url-select" onchange="loadPage()">
+                    <option value="http://localhost:5173">首页</option>
+                    <option value="http://localhost:5173/login">登录页</option>
+                    <option value="http://localhost:5173/dashboard">文档库</option>
+                    <option value="http://localhost:5173/chat">聊天界面</option>
+                    <option value="http://localhost:5173/audit-logs">审计日志</option>
+                    <option value="http://localhost:5173/settings">设置</option>
+                    <option value="http://localhost:5173/compliance-monitoring">合规监控</option>
+                </select>
+            </div>
+            <iframe id="page-frame" src="http://localhost:5173"></iframe>
+        </div>
+
+        <div class="test-section">
+            <h3>📋 诊断结果</h3>
+            <div id="diagnosis-results" class="status info">
+                点击上方按钮开始诊断
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function checkAuth() {
+            const authStatus = document.getElementById('auth-status');
+            
+            try {
+                const token = localStorage.getItem('auth_token');
+                const accessToken = localStorage.getItem('access_token');
+                
+                let status = '<div class="status info">';
+                status += '<strong>认证状态检查：</strong><br>';
+                status += `auth_token: ${token ? '存在' : '不存在'}<br>`;
+                status += `access_token: ${accessToken ? '存在' : '不存在'}<br>`;
+                
+                if (token) {
+                    // 测试token是否有效
+                    const response = await fetch('http://localhost:8888/api/v1/auth/me', {
+                        headers: {
+                            'Authorization': `Bearer ${token}`,
+                            'Content-Type': 'application/json'
+                        }
+                    });
+                    
+                    if (response.ok) {
+                        status += '<span style="color: green;">✅ Token有效</span><br>';
+                    } else {
+                        status += '<span style="color: red;">❌ Token无效</span><br>';
+                    }
+                } else {
+                    status += '<span style="color: orange;">⚠️ 没有认证token</span><br>';
+                }
+                
+                status += '</div>';
+                authStatus.innerHTML = status;
+                
+            } catch (error) {
+                authStatus.innerHTML = `<div class="status error">认证检查失败: ${error.message}</div>`;
+            }
+        }
+
+        async function clearAuth() {
+            localStorage.removeItem('auth_token');
+            localStorage.removeItem('access_token');
+            sessionStorage.clear();
+            document.getElementById('auth-status').innerHTML = '<div class="status info">🗑️ 认证信息已清除</div>';
+        }
+
+        async function testLogin() {
+            const authStatus = document.getElementById('auth-status');
+            
+            try {
+                const response = await fetch('http://localhost:8888/api/v1/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                    },
+                    body: 'username=test@example.com&password=testpassword123'
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    localStorage.setItem('auth_token', data.access_token);
+                    authStatus.innerHTML = '<div class="status success">✅ 登录成功！Token已保存</div>';
+                } else {
+                    authStatus.innerHTML = '<div class="status error">❌ 登录失败: ' + response.status + '</div>';
+                }
+            } catch (error) {
+                authStatus.innerHTML = '<div class="status error">❌ 登录错误: ' + error.message + '</div>';
+            }
+        }
+
+        async function testPages() {
+            const pageStatus = document.getElementById('page-status');
+            const pages = [
+                { name: '首页', url: 'http://localhost:5173' },
+                { name: '登录页', url: 'http://localhost:5173/login' },
+                { name: '文档库', url: 'http://localhost:5173/dashboard' },
+                { name: '聊天界面', url: 'http://localhost:5173/chat' },
+                { name: '审计日志', url: 'http://localhost:5173/audit-logs' },
+                { name: '设置', url: 'http://localhost:5173/settings' },
+                { name: '合规监控', url: 'http://localhost:5173/compliance-monitoring' }
+            ];
+            
+            let results = '<div class="status info"><strong>页面测试结果：</strong><br>';
+            
+            for (const page of pages) {
+                try {
+                    const response = await fetch(page.url);
+                    if (response.ok) {
+                        results += `✅ ${page.name}: 正常<br>`;
+                    } else {
+                        results += `❌ ${page.name}: 错误 ${response.status}<br>`;
+                    }
+                } catch (error) {
+                    results += `❌ ${page.name}: 错误 ${error.message}<br>`;
+                }
+            }
+            
+            results += '</div>';
+            pageStatus.innerHTML = results;
+        }
+
+        async function checkServices() {
+            const serviceStatus = document.getElementById('service-status');
+            
+            const services = [
+                { name: '前端服务', url: 'http://localhost:5173' },
+                { name: '后端API', url: 'http://localhost:8888/health' },
+                { name: 'vLLM服务', url: 'http://localhost:8001/v1/models' }
+            ];
+            
+            let results = '<div class="status info"><strong>服务状态：</strong><br>';
+            
+            for (const service of services) {
+                try {
+                    const response = await fetch(service.url);
+                    if (response.ok) {
+                        results += `✅ ${service.name}: 正常<br>`;
+                    } else {
+                        results += `❌ ${service.name}: 错误 ${response.status}<br>`;
+                    }
+                } catch (error) {
+                    results += `❌ ${service.name}: 错误 ${error.message}<br>`;
+                }
+            }
+            
+            results += '</div>';
+            serviceStatus.innerHTML = results;
+        }
+
+        function loadPage() {
+            const select = document.getElementById('url-select');
+            const iframe = document.getElementById('page-frame');
+            const url = select.value;
+            iframe.src = url;
+        }
+
+        // 页面加载时自动检查
+        window.addEventListener('load', function() {
+            checkAuth();
+            checkServices();
+        });
+    </script>
+</body>
+</html>

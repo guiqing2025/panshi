@@ -120,7 +120,7 @@
         </div>
 
         <div class="test-section">
-            <h3>📚 知识库文档检查</h3>
+            <h3>📚 文档库文档检查</h3>
             <button onclick="checkDocuments()">检查文档</button>
             <div id="documentsResult" class="result info" style="display: none;"></div>
         </div>
@@ -219,7 +219,7 @@
 
                 if (response.ok) {
                     const documents = await response.json();
-                    resultDiv.textContent = `📚 知识库中有 ${documents.length} 个文档:\n` +
+                    resultDiv.textContent = `📚 文档库中有 ${documents.length} 个文档:\n` +
                         documents.map((doc, i) => `${i + 1}. ${doc.title || 'Unknown'} - ${doc.status || 'Unknown'}`).join('\n');
                     resultDiv.className = 'result success';
                 } else {

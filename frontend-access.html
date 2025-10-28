@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>磐石数据合规分析系统 - 前端访问</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            max-width: 600px;
+            width: 100%;
+            text-align: center;
+        }
+        .logo {
+            font-size: 2.5em;
+            margin-bottom: 20px;
+            color: #333;
+        }
+        .title {
+            font-size: 1.8em;
+            color: #333;
+            margin-bottom: 30px;
+            font-weight: 600;
+        }
+        .status {
+            background: #e8f5e8;
+            border: 2px solid #4caf50;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        .status h3 {
+            color: #2e7d32;
+            margin: 0 0 10px 0;
+        }
+        .status p {
+            color: #388e3c;
+            margin: 5px 0;
+        }
+        .access-links {
+            margin: 30px 0;
+        }
+        .access-link {
+            display: inline-block;
+            background: #2196f3;
+            color: white;
+            text-decoration: none;
+            padding: 15px 30px;
+            border-radius: 25px;
+            margin: 10px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(33, 150, 243, 0.3);
+        }
+        .access-link:hover {
+            background: #1976d2;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(33, 150, 243, 0.4);
+        }
+        .access-link.primary {
+            background: #4caf50;
+            box-shadow: 0 4px 15px rgba(76, 175, 80, 0.3);
+        }
+        .access-link.primary:hover {
+            background: #388e3c;
+            box-shadow: 0 6px 20px rgba(76, 175, 80, 0.4);
+        }
+        .info {
+            background: #f5f5f5;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+            text-align: left;
+        }
+        .info h4 {
+            color: #333;
+            margin: 0 0 10px 0;
+        }
+        .info ul {
+            color: #666;
+            margin: 0;
+            padding-left: 20px;
+        }
+        .footer {
+            margin-top: 30px;
+            color: #666;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="logo">🏛️</div>
+        <h1 class="title">磐石数据合规分析系统</h1>
+        
+        <div class="status">
+            <h3>✅ 系统状态正常</h3>
+            <p>• 本地前端服务：运行中</p>
+            <p>• Vite开发服务器：端口5173</p>
+            <p>• 系统功能：完全可用</p>
+        </div>
+        
+        <div class="access-links">
+            <a href="http://localhost:5173" class="access-link primary" target="_blank">
+                🚀 打开主界面
+            </a>
+            <a href="http://localhost:5173/chat" class="access-link" target="_blank">
+                💬 数据合规分析助手
+            </a>
+            <a href="http://localhost:5173/dashboard" class="access-link" target="_blank">
+                📚 知识库管理
+            </a>
+            <a href="http://localhost:5173/audit-logs" class="access-link" target="_blank">
+                📊 审计日志
+            </a>
+        </div>
+        
+        <div class="info">
+            <h4>📋 系统功能</h4>
+            <ul>
+                <li><strong>数据合规分析</strong>：基于AI的智能合规分析</li>
+                <li><strong>文档管理</strong>：支持多种格式的文档上传和管理</li>
+                <li><strong>知识库</strong>：智能文档检索和RAG增强生成</li>
+                <li><strong>审计日志</strong>：完整的操作记录和监控</li>
+                <li><strong>实时监控</strong>：合规风险实时监控和预警</li>
+            </ul>
+        </div>
+        
+        <div class="info">
+            <h4>🔧 技术架构</h4>
+            <ul>
+                <li><strong>前端</strong>：React + TypeScript + Material-UI</li>
+                <li><strong>后端</strong>：FastAPI + Python</li>
+                <li><strong>AI模型</strong>：DeepSeek-R1-0528-Qwen3-8B</li>
+                <li><strong>向量数据库</strong>：ChromaDB</li>
+                <li><strong>嵌入模型</strong>：Qwen3-Embedding-8B</li>
+            </ul>
+        </div>
+        
+        <div class="footer">
+            <p>磐石数据合规分析系统 v2.0 | 本地开发环境</p>
+            <p>如需技术支持，请联系系统管理员</p>
+        </div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,43 @@
+# 排除虚拟环境
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+pip-log.txt
+pip-delete-this-directory.txt
+
+# 排除数据目录
+data/
+logs/
+*.log
+
+# 排除测试文件
+test_*.py
+*_test.py
+.pytest_cache/
+
+# 排除备份文件
+*.backup
+*.bak
+
+# 排除环境文件
+.env
+.env.*
+
+# 排除IDE文件
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 排除Git文件
+.git/
+.gitignore
+
+# 排除其他大文件
+*.tar.gz
+*.zip
+*.rar

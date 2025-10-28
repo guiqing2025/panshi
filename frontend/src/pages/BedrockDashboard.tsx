@@ -1,23 +1,22 @@
 import React from 'react';
-import {
-  Box,
-  Grid,
-  Typography,
-  Paper,
-  useTheme,
-} from '@mui/material';
-import {
-  Security as SecurityIcon,
-  Assessment as AssessmentIcon,
-  Warning as WarningIcon,
-  CheckCircle as CheckCircleIcon,
-  TrendingUp as TrendingUpIcon,
-  Storage as StorageIcon,
-} from '@mui/icons-material';
-
 import { DataCard } from '../components/BedrockUI/DataCard/DataCard';
 import { StatusBadge } from '../components/BedrockUI/StatusBadge/StatusBadge';
 import { GradientButton } from '../components/BedrockUI/GradientButton/GradientButton';
+import {
+  Box,
+  Typography,
+  Grid,
+  Paper,
+  useTheme
+} from '@mui/material';
+import {
+  CheckCircle as CheckCircleIcon,
+  Storage as StorageIcon,
+  Warning as WarningIcon,
+  Assessment as AssessmentIcon,
+  Security as SecurityIcon,
+  TrendingUp as TrendingUpIcon
+} from '@mui/icons-material';
 
 /**
  * 磐石数据合规分析系统 - 仪表盘页面

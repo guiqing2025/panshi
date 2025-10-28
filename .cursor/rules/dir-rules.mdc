@@ -1,0 +1,5 @@
+
+description:目录规则
+globs:文档要放在/docs目录下，开发代码需要放在/src目录下，测试要放在/tests目录下
+alwaysApply: true
+

@@ -1,5 +1,5 @@
 """
-简化的RAG问答服务 - 专注于可靠的知识库问答
+简化的RAG问答服务 - 专注于可靠的文档库问答
 """
 
 import logging
@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 
 class SimpleRAGService:
-    """简化的RAG服务，专注于知识库问答"""
+    """简化的RAG服务，专注于文档库问答"""
     
     def __init__(self):
         self.vector_store = None
@@ -62,69 +62,37 @@ class SimpleRAGService:
     async def _init_vector_store(self):
         """初始化向量存储"""
         try:
-            # 尝试连接ChromaDB服务器
-            chroma_server_host = getattr(settings, 'CHROMA_SERVER_HOST', 'localhost')
-            chroma_server_port = getattr(settings, 'CHROMA_SERVER_PORT', 8005)
-            
-            import chromadb
-            client = chromadb.HttpClient(
-                host=chroma_server_host,
-                port=chroma_server_port,
-                settings=chromadb.Settings(
-                    anonymized_telemetry=False,
-                    allow_reset=True
-                )
-            )
-            
-            # 测试连接
-            client.heartbeat()
-            logger.info(f"连接到ChromaDB服务器: {chroma_server_host}:{chroma_server_port}")
-            
-            # 创建向量存储
-            self.vector_store = Chroma(
-                collection_name="compliance_docs",
-                embedding_function=self.embeddings,
-                client=client
-            )
-            
-        except Exception as server_error:
-            logger.warning(f"ChromaDB服务器连接失败: {server_error}")
-            logger.info("使用本地持久化存储")
-            
-            # 回退到本地存储
-            persist_dir = getattr(settings, 'CHROMA_PERSIST_DIRECTORY', './data/chroma')
-            self.vector_store = Chroma(
-                collection_name="compliance_docs",
-                embedding_function=self.embeddings,
-                persist_directory=persist_dir
-            )
+            # 使用与主服务相同的向量存储配置
+            from app.services.vector_store import vector_store_service
+            await vector_store_service.initialize()
+            self.vector_store = vector_store_service.vector_store
+            logger.info("使用主服务的向量存储")
+                
+        except Exception as e:
+            logger.error(f"向量存储初始化失败: {e}")
+            self.vector_store = None
     
     def _create_rag_chain(self):
         """创建RAG链"""
         # 简化的提示模板
         self.prompt_template = ChatPromptTemplate.from_messages([
-            ("system", """你是一个专业的智能助手。请基于提供的知识库文档内容来回答用户的问题。
+            ("system", """你是一个文档内容提取助手。请严格按照提供的文档库内容回答用户的问题。
 
-重要要求：
-1. 提供详细、全面的回答，字数要求800-1500字
-2. 优先使用知识库中的信息，提供具体、详细的分析
-3. 回答要准确、专业、易懂，包含具体数据和细节
-4. 引用具体的文档内容，包括具体的数字、条款、产品名称、技术细节等
-5. 根据文档类型提供相应的分析：
-   - 如果是保险产品文档，包含产品特点、收益结构、风险提示等
-   - 如果是技术文档，包含技术特点、实现方案、注意事项等
-   - 如果是合规文档，包含合规要求、实施建议、风险控制等
-   - 如果是培训资料，包含培训内容、学习要点、实践建议等
-6. 提供多维度分析，确保回答结构清晰、内容丰富
-7. 回答必须包含多个段落，每个段落详细阐述不同方面
-8. 确保回答内容丰富、信息完整、分析深入
+严格规则：
+1. 只能使用文档库中明确写出的内容
+2. 如果文档中没有相关信息，请说"文档中未包含此信息"
+3. 不要添加任何文档中没有的细节、条款、章节或内容
+4. 不要根据常识或经验补充信息
+5. 直接引用文档原文，用引号标注
+6. 如果文档内容很简单，就如实说明文档的简单情况
+7. 回答要简洁，控制在150-300字
 
-知识库内容：
+文档库内容：
 {context}
 
 用户问题：{question}
 
-请基于知识库内容提供详细、专业的回答："""),
+请严格按照文档内容回答："""),
             ("human", "{question}")
         ])
         
@@ -192,7 +160,7 @@ class SimpleRAGService:
             
             if not self.retriever:
                 return {
-                    "answer": "抱歉，RAG服务未正确初始化。请检查知识库状态。",
+                    "answer": "抱歉，RAG服务未正确初始化。请检查文档库状态。",
                     "sources": [],
                     "error": "RAG服务未初始化"
                 }
@@ -202,7 +170,7 @@ class SimpleRAGService:
             
             if not docs:
                 return {
-                    "answer": "抱歉，在知识库中没有找到与您问题相关的文档。请尝试使用不同的关键词或检查知识库是否有相关文档。",
+                    "answer": "抱歉，在文档库中没有找到与您问题相关的文档。请尝试使用不同的关键词或检查文档库是否有相关文档。",
                     "sources": [],
                     "response_time": time.time() - start_time,
                     "docs_retrieved": 0
@@ -266,7 +234,7 @@ class SimpleRAGService:
             }
     
     async def get_knowledge_base_stats(self) -> Dict[str, Any]:
-        """获取知识库统计信息"""
+        """获取文档库统计信息"""
         try:
             if not self._initialized:
                 await self.initialize()
@@ -289,7 +257,7 @@ class SimpleRAGService:
             }
             
         except Exception as e:
-            logger.error(f"获取知识库统计失败: {e}")
+            logger.error(f"获取文档库统计失败: {e}")
             return {"error": str(e)}
     
     async def search_documents(self, query: str, k: int = 5) -> List[Dict[str, Any]]:

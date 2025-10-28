@@ -112,7 +112,7 @@ class Settings(BaseSettings):
         env="CHROMA_PERSIST_DIRECTORY"
     )
     CHROMA_SERVER_HOST: str = Field(default="localhost", env="CHROMA_SERVER_HOST")
-    CHROMA_SERVER_PORT: int = Field(default=8005, env="CHROMA_SERVER_PORT")
+    CHROMA_SERVER_PORT: int = Field(default=8000, env="CHROMA_SERVER_PORT")
     
     # Reranking Configuration
     RERANKING_ENABLED: bool = Field(default=True, env="RERANKING_ENABLED")

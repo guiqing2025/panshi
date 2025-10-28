@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>合规分析测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+        }
+        .result {
+            background: #f5f5f5;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            white-space: pre-wrap;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        .success {
+            color: green;
+        }
+        .error {
+            color: red;
+        }
+    </style>
+</head>
+<body>
+    <h1>合规分析功能测试</h1>
+    
+    <div class="test-section">
+        <h2>1. 测试合规分析API</h2>
+        <button onclick="testComplianceAnalysis()">执行合规分析</button>
+        <div id="analysisResult" class="result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>2. 测试敏感信息检测</h2>
+        <button onclick="testSensitiveDataDetection()">检测敏感信息</button>
+        <div id="sensitiveResult" class="result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>3. 测试置信度显示</h2>
+        <button onclick="testConfidenceDisplay()">测试置信度显示</button>
+        <div id="confidenceResult" class="result"></div>
+    </div>
+
+    <script>
+        async function testComplianceAnalysis() {
+            const resultDiv = document.getElementById('analysisResult');
+            resultDiv.innerHTML = '正在执行合规分析...';
+            
+            try {
+                const response = await fetch('/api/v1/compliance/analyze', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer test_token'
+                    },
+                    body: JSON.stringify({
+                        document_content: '测试数据：张三，身份证号：110101199001011234，手机号：13800138000，邮箱：zhangsan@example.com',
+                        analysis_type: 'comprehensive',
+                        industry_type: 'general'
+                    })
+                });
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    resultDiv.innerHTML = `<div class="success">✅ 分析成功！</div>
+分析ID: ${result.analysis_id}
+风险评分: ${result.risk_score}
+风险等级: ${result.risk_level}
+合规状态: ${result.compliance_status}
+敏感信息数量: ${result.sensitive_data.length}
+分析摘要: ${result.analysis_summary}`;
+                } else {
+                    const error = await response.json();
+                    resultDiv.innerHTML = `<div class="error">❌ 分析失败: ${error.detail}</div>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ 网络错误: ${error.message}</div>`;
+            }
+        }
+        
+        async function testSensitiveDataDetection() {
+            const resultDiv = document.getElementById('sensitiveResult');
+            resultDiv.innerHTML = '正在检测敏感信息...';
+            
+            try {
+                const response = await fetch('/api/v1/compliance/analyze', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer test_token'
+                    },
+                    body: JSON.stringify({
+                        document_content: '个人信息：姓名：李四，身份证：320101199001011234，电话：13900139000，邮箱：lisi@test.com',
+                        analysis_type: 'sensitive_data',
+                        industry_type: 'general'
+                    })
+                });
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    let sensitiveInfo = '敏感信息检测结果：\n';
+                    result.sensitive_data.forEach((item, index) => {
+                        sensitiveInfo += `${index + 1}. 类型: ${item.type}\n`;
+                        sensitiveInfo += `   内容: ${item.value}\n`;
+                        sensitiveInfo += `   置信度: ${(item.confidence * 100).toFixed(1)}%\n`;
+                        sensitiveInfo += `   风险等级: ${item.risk_level}\n\n`;
+                    });
+                    resultDiv.innerHTML = `<div class="success">✅ 检测完成！</div>${sensitiveInfo}`;
+                } else {
+                    const error = await response.json();
+                    resultDiv.innerHTML = `<div class="error">❌ 检测失败: ${error.detail}</div>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ 网络错误: ${error.message}</div>`;
+            }
+        }
+        
+        function testConfidenceDisplay() {
+            const resultDiv = document.getElementById('confidenceResult');
+            
+            // 测试不同的置信度值
+            const testCases = [
+                { confidence: 0.95, expected: '95.0%' },
+                { confidence: 0.85, expected: '85.0%' },
+                { confidence: null, expected: '0.0%' },
+                { confidence: undefined, expected: '0.0%' },
+                { confidence: 0, expected: '0.0%' }
+            ];
+            
+            let results = '置信度显示测试结果：\n';
+            testCases.forEach((testCase, index) => {
+                const display = testCase.confidence ? (testCase.confidence * 100).toFixed(1) : '0.0';
+                const status = display === testCase.expected ? '✅' : '❌';
+                results += `${index + 1}. 输入: ${testCase.confidence} → 显示: ${display}% ${status}\n`;
+            });
+            
+            resultDiv.innerHTML = `<div class="success">${results}</div>`;
+        }
+    </script>
+</body>
+</html>

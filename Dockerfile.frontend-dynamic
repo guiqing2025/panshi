@@ -1,0 +1,17 @@
+FROM nginx:alpine
+
+# 复制前端文件
+COPY frontend-local.html /usr/share/nginx/html/index.html
+
+# 复制动态启动脚本
+COPY start-nginx-dynamic.sh /start-nginx-dynamic.sh
+
+# 设置启动脚本权限
+RUN chmod +x /start-nginx-dynamic.sh
+
+# 暴露80端口
+EXPOSE 80
+
+# 使用动态启动脚本启动
+CMD ["/start-nginx-dynamic.sh"]
+

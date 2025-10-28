@@ -1,0 +1,73 @@
+# 使用官方nginx镜像，通过Docker镜像加速器拉取
+FROM nginx:alpine
+
+# 设置工作目录
+WORKDIR /usr/share/nginx/html
+
+# 复制前端文件
+COPY dist/index.html /usr/share/nginx/html/
+
+# 创建自定义nginx配置
+RUN cat > /etc/nginx/conf.d/default.conf << 'EOF'
+server {
+    listen 80;
+    server_name localhost;
+    
+    # 增加详细日志
+    access_log /var/log/nginx/access.log;
+    error_log /var/log/nginx/error.log debug;
+    
+    # 根路径
+    location / {
+        root /usr/share/nginx/html;
+        index index.html index.htm;
+        try_files $uri $uri/ /index.html;
+        
+        # 增加CORS支持
+        add_header 'Access-Control-Allow-Origin' '*' always;
+        add_header 'Access-Control-Allow-Methods' 'GET, POST, OPTIONS' always;
+        add_header 'Access-Control-Allow-Headers' 'DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range' always;
+    }
+    
+    # 健康检查端点
+    location /health {
+        access_log off;
+        return 200 "healthy\n";
+        add_header Content-Type text/plain;
+    }
+    
+    # API代理到后端服务
+    location /api/ {
+        proxy_pass http://43.196.123.35:8000/api/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+EOF
+
+# 创建启动脚本，增加详细日志
+RUN cat > /start.sh << 'EOF'
+#!/bin/sh
+echo "=== DRASS Frontend Container Starting ==="
+echo "Timestamp: $(date)"
+echo "Container ID: $(hostname)"
+echo "Nginx version: $(nginx -v 2>&1)"
+echo "Working directory: $(pwd)"
+echo "Files in /usr/share/nginx/html:"
+ls -la /usr/share/nginx/html/
+echo "Nginx configuration:"
+cat /etc/nginx/conf.d/default.conf
+echo "=== Starting Nginx ==="
+nginx -t
+nginx -g "daemon off;"
+EOF
+
+RUN chmod +x /start.sh
+
+# 暴露端口
+EXPOSE 80
+
+# 使用启动脚本
+CMD ["/start.sh"]

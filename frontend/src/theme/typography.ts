@@ -97,16 +97,16 @@ export const typography: TypographyOptions = {
     letterSpacing: '0.08333em',
     textTransform: 'uppercase',
   },
-  // Code typography
-  code: {
-    fontFamily: [
-      'JetBrains Mono',
-      'Fira Code',
-      'Monaco',
-      'Consolas',
-      '"Courier New"',
-      'monospace',
-    ].join(','),
-    fontSize: '0.875rem',
-  },
+  // Code typography - 移除code属性，因为Material-UI不支持
+  // code: {
+  //   fontFamily: [
+  //     'JetBrains Mono',
+  //     'Fira Code',
+  //     'Monaco',
+  //     'Consolas',
+  //     '"Courier New"',
+  //     'monospace',
+  //   ].join(','),
+  //   fontSize: '0.875rem',
+  // },
 };

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   Box,
-  Paper,
+  // Paper, // 移除未使用的导入
   Typography,
   Card,
   CardContent,
@@ -14,7 +14,7 @@ import {
   Badge,
   IconButton,
   Tooltip,
-  Chip,
+  // Chip, // 移除未使用的导入
 } from '@mui/material';
 import {
   Security as SecurityIcon,
@@ -120,7 +120,7 @@ const AuditLogsEnhanced: React.FC = () => {
       action: '上传文档',
       resource: '数据安全法.pdf',
       resourceType: 'document',
-      details: '上传合规文档到知识库',
+      details: '上传合规文档到文档库',
       ipAddress: '192.168.1.100',
       userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
       status: 'success',

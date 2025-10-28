@@ -1,4 +1,71 @@
-import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import {
+  Box,
+  Typography,
+  Card,
+  CardContent,
+  CardHeader,
+  CardActions,
+  Grid,
+  Chip,
+  IconButton,
+  Tooltip,
+  LinearProgress,
+  CircularProgress,
+  Alert,
+  Button,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  List,
+  ListItem,
+  ListItemText,
+  ListItemIcon,
+  Divider,
+  Paper,
+  FormControl,
+  InputLabel,
+  Select,
+  MenuItem,
+  FormGroup,
+  FormControlLabel,
+  Checkbox,
+  TableContainer,
+  Table,
+  TableHead,
+  TableRow,
+  TableCell,
+  TableBody,
+  TablePagination,
+  Tabs,
+  Tab,
+  Collapse
+} from '@mui/material';
+import {
+  Error as ErrorIcon,
+  Warning as WarningIcon,
+  Info as InfoIcon,
+  Check as CheckIcon,
+  CheckCircle,
+  TrendingUp as TrendingUpIcon,
+  TrendingDown as TrendingDownIcon,
+  TrendingFlat as TrendingFlatIcon,
+  BarChart as BarChartIcon,
+  PieChart as PieChartIcon,
+  GetApp as GetAppIcon,
+  Settings as SettingsIcon,
+  Refresh as RefreshIcon,
+  Download as DownloadIcon,
+  Cancel as CancelIcon,
+  Upload as UploadIcon,
+  Delete as DeleteIcon,
+  Public,
+  Gavel,
+  NetworkCheck,
+  Schedule as ScheduleIcon
+} from '@mui/icons-material';
+import { Socket } from 'socket.io-client';
 import { authService } from '@/services/authService';
 
 interface User {
@@ -7,6 +74,7 @@ interface User {
   name: string;
   role: string;
   avatar?: string;
+  token?: string;
 }
 
 interface AuthContextType {
@@ -54,8 +122,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const login = useCallback(async (email: string, password: string) => {
     try {
-      const response = await authService.login(email, password);
-      const { user: userData, token } = response;
+      const response = await authService.login({ email, password });
+      const userData = response;
+      const token = (response as any).token || 'mock-token';
       
       localStorage.setItem('auth_token', token);
       setUser(userData);
@@ -79,7 +148,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const register = useCallback(async (email: string, password: string, name: string) => {
     try {
       const response = await authService.register(email, password, name);
-      const { user: userData, token } = response;
+      const userData = (response as any).user || response;
+      const token = (response as any).token || 'mock-token';
       
       localStorage.setItem('auth_token', token);
       setUser(userData);
@@ -109,10 +179,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 /**
  * Hook to use authentication context
  */
-export const useAuth = () => {
+export function useAuth() {
   const context = useContext(AuthContext);
   if (context === undefined) {
     throw new Error('useAuth must be used within an AuthProvider');
   }
   return context;
-};
+}
