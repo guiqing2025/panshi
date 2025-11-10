@@ -31,12 +31,23 @@ class RerankResponse(BaseModel):
 
 
 class RerankingService:
+<<<<<<< HEAD
     """重排序服务 - 使用Qwen3-Reranker-8B模型"""
     
     def __init__(self):
         self.api_base = "http://localhost:8012/v1"
         self.api_key = "123456"
         self.model_name = "Qwen3-Reranker-8B"
+=======
+    """重排序服务 - 使用本地Qwen3-Reranker-8B模型 (端口 8012)"""
+    
+    def __init__(self):
+        # 使用RAG配置中的Reranking服务地址
+        from app.core.rag_config import rag_config
+        self.api_base = rag_config.reranking_api_base
+        self.api_key = rag_config.reranking_api_key
+        self.model_name = rag_config.reranking_model
+>>>>>>> archive
         self.timeout = 30.0
         self.max_retries = 3
         self._client = None

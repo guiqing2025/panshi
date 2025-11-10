@@ -12,7 +12,11 @@ from app.models.skill_format import (
     SkillExecution, SkillTemplate, SkillType
 )
 from app.services.skill_format_service import skill_format_service
+<<<<<<< HEAD
 from app.api.dependencies import get_current_active_user
+=======
+from app.core.auth import get_current_active_user
+>>>>>>> archive
 
 router = APIRouter(prefix="/skill-format", tags=["skill-format"])
 

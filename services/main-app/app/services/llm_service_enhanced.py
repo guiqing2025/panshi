@@ -137,6 +137,7 @@ class UnifiedLLMService:
         # OpenAI-compatible provider (for vLLM, etc.) - prioritize if LLM_PROVIDER is "openai"
         if llm_provider == 'openai' or llm_provider == 'vllm':
             try:
+<<<<<<< HEAD
                 openai_config = {
                     "base_url": getattr(settings, 'LLM_BASE_URL', 'http://localhost:8001/v1'),
                     "api_key": getattr(settings, 'LLM_API_KEY', '123456'),
@@ -149,6 +150,22 @@ class UnifiedLLMService:
                 logger.info("OpenAI-compatible provider initialized (vLLM)")
             except Exception as e:
                 logger.error(f"Failed to initialize OpenAI-compatible provider: {e}")
+=======
+                # 使用RAG配置中的LLM服务地址（默认8001）
+                from app.core.rag_config import rag_config
+                openai_config = {
+                    "base_url": rag_config.llm_api_base,
+                    "api_key": rag_config.llm_api_key,
+                    "model_name": rag_config.llm_model
+                }
+                logger.info(f"初始化OpenAI兼容提供者 (本地LLM服务): {openai_config['base_url']} (模型: {openai_config['model_name']})")
+                provider = OpenAICompatibleProvider(openai_config)
+                await provider.initialize()
+                self.providers[LLMProvider.OPENAI_COMPATIBLE.value] = provider
+                logger.info("OpenAI兼容提供者初始化成功 (本地vLLM服务)")
+            except Exception as e:
+                logger.error(f"OpenAI兼容提供者初始化失败: {e}")
+>>>>>>> archive
                 raise
 
         # Mock provider (for testing without real LLM)

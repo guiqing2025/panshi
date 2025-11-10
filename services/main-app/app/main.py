@@ -30,29 +30,78 @@ async def lifespan(app: FastAPI):
     # Initialize connections
     try:
         # Initialize vector store connection
-        from app.services.vector_store import vector_store_service
-        await vector_store_service.initialize()
-        logger.info("Vector store connection initialized")
+        try:
+            from app.services.vector_store import vector_store_service
+            await vector_store_service.initialize()
+            logger.info("Vector store connection initialized")
+        except Exception as e:
+            logger.warning(f"Vector store initialization failed, continuing: {e}")
         
         # Initialize unified LLM service
-        from app.services.llm_service_enhanced import unified_llm_service
-        await unified_llm_service.initialize()
-        logger.info("Unified LLM service initialized with multiple providers")
+        try:
+            from app.services.llm_service_enhanced import unified_llm_service
+            await unified_llm_service.initialize()
+            logger.info("Unified LLM service initialized with multiple providers")
+        except Exception as e:
+            logger.warning(f"LLM service initialization failed, continuing: {e}")
         
         # Initialize embedding service
-        from app.services.embedding_service import embedding_service
-        await embedding_service.initialize()
-        logger.info("Embedding service initialized")
+        try:
+            from app.services.embedding_service import embedding_service
+            await embedding_service.initialize()
+            logger.info("Embedding service initialized")
+        except Exception as e:
+            logger.warning(f"Embedding service initialization failed, continuing: {e}")
         
         # Initialize document service
-        from app.services.document_service import document_service
-        await document_service.initialize()
-        logger.info("Document service initialized")
+        try:
+            from app.services.document_service import document_service
+            await document_service.initialize()
+            logger.info("Document service initialized")
+        except Exception as e:
+            logger.warning(f"Document service initialization failed, continuing: {e}")
         
-        # Start document processor workers
-        from app.tasks.document_processor import document_processor
-        await document_processor.start()
-        logger.info("Document processor workers started")
+        # Start document processor workers (non-blocking)
+        try:
+            from app.tasks.document_processor import document_processor
+            await document_processor.start()
+            logger.info("Document processor workers started")
+        except Exception as e:
+            logger.warning(f"Document processor start failed, continuing: {e}")
+        
+        # Initialize RAG optimization service (optional)
+        try:
+            from app.services.rag_optimization_service import rag_optimization_service
+            await rag_optimization_service.initialize()
+            logger.info("RAG optimization service initialized")
+        except Exception as e:
+            logger.warning(f"RAG optimization service initialization failed, continuing: {e}")
+        
+        # Initialize simple RAG service (optional)
+        try:
+            from app.services.simple_rag_service import simple_rag_service
+            await simple_rag_service.initialize()
+            logger.info("Simple RAG service initialized")
+        except Exception as e:
+            logger.warning(f"Simple RAG service initialization failed, continuing: {e}")
+        
+        # Initialize unified RAG service (recommended)
+        try:
+            from app.services.unified_rag_service import unified_rag_service
+            await unified_rag_service.initialize()
+            logger.info("Unified RAG service initialized")
+        except Exception as e:
+            logger.warning(f"Unified RAG service initialization failed, continuing: {e}")
+        
+        # Initialize multi-stage retrieval service
+        from app.services.multi_stage_retrieval import multi_stage_retrieval
+        multi_stage_retrieval.vector_store = vector_store_service
+        logger.info("Multi-stage retrieval service initialized")
+        
+        # Initialize reranking monitoring service
+        from app.services.reranking_monitor import reranking_monitor
+        await reranking_monitor.start_monitoring()
+        logger.info("Reranking monitoring service initialized")
         
         # Initialize RAG optimization service
         from app.services.rag_optimization_service import rag_optimization_service
@@ -175,6 +224,13 @@ app.include_router(real_time_monitoring.router, prefix="/api/v1", tags=["real-ti
 app.include_router(access_control.router, tags=["access-control"])
 app.include_router(enhanced_audit.router, tags=["enhanced-audit"])
 app.include_router(skill_format.router, tags=["skill-format"])
+<<<<<<< HEAD
+=======
+
+# Include unified RAG router
+from app.api.v1 import unified_rag
+app.include_router(unified_rag.router, tags=["unified-rag"])
+>>>>>>> archive
 
 # Include WebSocket routers
 from app.api.v1 import websocket

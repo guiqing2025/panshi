@@ -35,10 +35,40 @@ class VectorStoreService:
                 import os
                 import shutil
 
+<<<<<<< HEAD
                 # Use HuggingFace embeddings as fallback
                 embeddings = HuggingFaceEmbeddings(
                     model_name="sentence-transformers/all-MiniLM-L6-v2"
                 )
+=======
+                # 优先使用本地embedding服务API
+                from app.services.simple_rag_service import LocalEmbeddingService
+                import requests
+                
+                embedding_api_base = getattr(settings, 'EMBEDDING_API_BASE', 'http://localhost:8010/v1')
+                try:
+                    # 测试本地embedding服务是否可用（使用/v1/models端点）
+                    test_url = embedding_api_base.rstrip('/') + '/models'
+                    headers = {"Authorization": "Bearer 123456"}
+                    response = requests.get(test_url, headers=headers, timeout=3)
+                    if response.status_code == 200:
+                        logger.info(f"使用本地embedding服务: {embedding_api_base}")
+                        embeddings = LocalEmbeddingService()
+                    else:
+                        raise Exception(f"服务返回状态码: {response.status_code}")
+                except Exception as e1:
+                    logger.warning(f"本地embedding服务不可用: {e1}")
+                    # 回退到HuggingFace模型
+                    try:
+                        logger.info("回退到HuggingFace本地模型")
+                        embeddings = HuggingFaceEmbeddings(
+                            model_name="sentence-transformers/all-MiniLM-L6-v2",
+                            model_kwargs={'local_files_only': True}
+                        )
+                    except Exception as e2:
+                        logger.error(f"HuggingFace模型也加载失败: {e2}")
+                        raise
+>>>>>>> archive
 
                 # Check if we should use ChromaDB server or local persistence
                 chroma_server_host = getattr(settings, 'CHROMA_SERVER_HOST', 'localhost')
@@ -46,12 +76,28 @@ class VectorStoreService:
                 
                 # Try to connect to ChromaDB server first
                 try:
+<<<<<<< HEAD
+=======
+                    # Quick health check with timeout before attempting full connection
+                    health_url = f"http://{chroma_server_host}:{chroma_server_port}/api/v1/heartbeat"
+                    try:
+                        health_response = requests.get(health_url, timeout=2)
+                        if health_response.status_code != 200:
+                            raise Exception(f"Health check failed: {health_response.status_code}")
+                    except Exception as health_error:
+                        raise Exception(f"ChromaDB server not reachable: {health_error}")
+                    
+>>>>>>> archive
                     import chromadb
                     client = chromadb.HttpClient(
                         host=chroma_server_host,
                         port=chroma_server_port
                     )
+<<<<<<< HEAD
                     # Test connection
+=======
+                    # Test connection (should be fast now since we already checked)
+>>>>>>> archive
                     client.heartbeat()
                     logger.info(f"Connected to ChromaDB server at {chroma_server_host}:{chroma_server_port}")
                     

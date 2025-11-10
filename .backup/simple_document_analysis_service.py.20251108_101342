@@ -1,0 +1,1120 @@
+"""
+简单文档分析服务 - 直接基于文档内容进行LLM分析
+不依赖向量数据库，直接读取文档的extracted_text内容
+"""
+import logging
+import time
+from typing import Dict, Any, Optional, List
+from datetime import datetime
+
+from app.services.document_service import document_service
+from app.services.llm_service_enhanced import unified_llm_service
+from app.core.config import settings
+
+logger = logging.getLogger(__name__)
+
+
+class SimpleDocumentAnalysisService:
+    """简单的文档分析服务，直接基于文档内容进行LLM分析"""
+    
+    def __init__(self):
+        self._initialized = False
+    
+    async def initialize(self):
+        """初始化服务"""
+        if self._initialized:
+            return
+        
+        # 确保文档服务已初始化
+        if not document_service._initialized:
+            await document_service.initialize()
+        
+        self._initialized = True
+        logger.info("SimpleDocumentAnalysisService initialized")
+    
+    def _create_analysis_prompt(self, documents_content: str, question: str) -> List[Dict[str, str]]:
+        """创建分析提示词"""
+        # 使用字符串替换而不是format()，避免文档内容中的大括号导致的问题
+        # 大幅精简prompt模板，减少token占用，但保留核心要求
+        system_prompt_template = """你是数据合规分析专家。基于文档内容回答问题。
+
+**核心要求：**
+1. **语言：必须使用中文简体**
+2. **格式：标准Markdown（##、###、**粗体**、列表、表格）**
+3. **字数：至少5000字，不能只生成目录或大纲**
+4. **内容：基于文档内容详细分析，每个章节至少300-500字正文**
+5. **禁止：emoji、图标、Mermaid图表代码、代码块（除非必要）**
+
+**文档内容：**
+__DOCUMENTS_CONTENT__
+
+**用户问题：** __QUESTION__
+
+请详细回答，必须达到5000字以上，使用中文简体，标准Markdown格式，生成完整的详细正文内容。"""
+
+        # 使用字符串替换，避免format()的问题
+        prompt = system_prompt_template.replace('__DOCUMENTS_CONTENT__', documents_content).replace('__QUESTION__', question)
+        
+        return [
+            {"role": "system", "content": "你是数据合规分析专家。必须使用中文简体，标准Markdown格式，至少5000字，不能只生成目录。"},
+            {"role": "user", "content": prompt}
+        ]
+    
+    def _format_documents_for_context(
+        self, 
+        documents: List[Any],
+        max_total_length: int = 100000
+    ) -> str:
+        """格式化文档内容为上下文，处理长度限制"""
+        formatted_docs = []
+        total_length = 0
+        
+        # 按上传时间排序，优先使用最近的文档
+        sorted_docs = sorted(
+            documents,
+            key=lambda d: d.created_at if hasattr(d, 'created_at') and d.created_at else datetime.min,
+            reverse=True
+        )
+        
+        # 先计算每个文档应该分配的平均空间
+        # 格式信息（文档名、ID等）大约需要200-300字符
+        format_overhead = 300
+        valid_docs = []
+        for doc in sorted_docs:
+            # 检查文档是否有extracted_text
+            if not hasattr(doc, 'extracted_text') or not doc.extracted_text:
+                continue
+            
+            # 过滤掉提取失败的PDF文档
+            extracted_text_lower = doc.extracted_text.lower()
+            if "extraction failed" in extracted_text_lower or "unable to extract" in extracted_text_lower:
+                logger.warning(f"文档 {doc.filename} 文本提取失败，跳过")
+                continue
+            
+            valid_docs.append(doc)
+        
+        if not valid_docs:
+            return "当前没有可用的文档内容。"
+        
+        # 计算每个文档可用的平均空间
+        # 预留一些空间给格式信息
+        available_space = max_total_length - (len(valid_docs) * format_overhead)
+        # 确保每个文档至少有一定空间，即使文档很多
+        min_space_per_doc = 800 if len(valid_docs) <= 50 else 500  # 文档多时减少最小空间
+        avg_space_per_doc = max(min_space_per_doc, available_space // len(valid_docs))
+        logger.info(f"共 {len(valid_docs)} 个文档，每个文档平均分配 {avg_space_per_doc:,} 字符，总可用空间: {max_total_length:,} 字符")
+        
+        for doc in valid_docs:
+            doc_content = doc.extracted_text
+            doc_length = len(doc_content)
+            
+            # 如果文档内容超过平均分配的空间，截断它
+            if doc_length > avg_space_per_doc:
+                doc_content = doc_content[:avg_space_per_doc] + "\n\n[文档内容已截断，仅显示部分内容...]"
+                doc_length = len(doc_content)
+            
+            # 检查是否会超出总长度限制（考虑格式开销）
+            estimated_length = total_length + doc_length + format_overhead
+            if estimated_length > max_total_length:
+                # 如果超出，进一步截断当前文档
+                remaining_space = max_total_length - total_length - format_overhead
+                if remaining_space > 300:  # 至少保留300字符
+                    doc_content = doc_content[:remaining_space] + "\n\n[文档内容已截断...]"
+                    doc_length = len(doc_content)
+                else:
+                    # 空间太小，但还是要包含文档名和少量内容
+                    doc_content = doc_content[:300] + "\n\n[文档内容已截断...]"
+                    doc_length = len(doc_content)
+            
+            # 格式化文档信息
+            doc_info = f"""
+## 文档：{doc.filename}
+- 文档ID：{doc.id}
+- 上传时间：{doc.created_at.isoformat() if hasattr(doc, 'created_at') and doc.created_at else '未知'}
+- 文档类型：{doc.file_type.value if hasattr(doc, 'file_type') else '未知'}
+- 字数：{len(doc.extracted_text.split()) if doc.extracted_text else 0}
+
+### 文档内容：
+{doc_content}
+
+---
+"""
+            formatted_docs.append(doc_info)
+            total_length += doc_length
+            
+            # 如果已经达到限制，停止添加更多文档
+            if total_length >= max_total_length:
+                logger.info(f"已达到文档内容长度限制 ({max_total_length} 字符)，停止添加更多文档")
+                break
+        
+        if not formatted_docs:
+            return "当前没有可用的文档内容。"
+        
+        result = "\n".join(formatted_docs)
+        logger.info(f"格式化文档内容完成，共 {len(formatted_docs)} 个文档，总长度：{len(result)} 字符")
+        return result
+    
+    async def analyze_documents(
+        self,
+        question: str,
+        user_id: Optional[str] = None,
+        document_ids: Optional[List[str]] = None,
+        max_tokens: int = 8000  # 8000 tokens ≈ 6000-7000 中文字符，足够支持5000字输出
+    ) -> Dict[str, Any]:
+        """
+        基于文档内容进行LLM分析
+        
+        Args:
+            question: 用户问题
+            user_id: 用户ID，用于过滤文档
+            document_ids: 可选的文档ID列表，如果提供则只分析这些文档
+            max_tokens: LLM生成的最大token数
+        
+        Returns:
+            包含answer、sources、response_time等的字典
+        """
+        start_time = time.time()
+        
+        try:
+            if not self._initialized:
+                await self.initialize()
+            
+            # 记录调用信息
+            logger.info(f"analyze_documents调用: question={question[:50]}..., user_id={user_id}, document_ids={document_ids}")
+            
+            # 获取用户的文档
+            if document_ids:
+                # 如果指定了文档ID，只获取这些文档
+                documents = []
+                for doc_id_str in document_ids:
+                    from uuid import UUID
+                    try:
+                        doc_id = UUID(doc_id_str)
+                        doc = document_service.documents.get(doc_id)
+                        if doc and (not user_id or doc.user_id == user_id):
+                            if doc.status.value == 'completed' and doc.extracted_text:
+                                documents.append(doc)
+                    except Exception as e:
+                        logger.warning(f"无法获取文档 {doc_id_str}: {e}")
+            else:
+                # 获取用户所有已完成的文档
+                documents = []
+                total_docs = len(document_service.documents)
+                logger.info(f"开始查找文档，总文档数: {total_docs}, 用户ID: {user_id} (类型: {type(user_id)})")
+                
+                # 统计信息
+                status_filtered = 0
+                no_text_filtered = 0
+                extraction_failed_filtered = 0
+                user_id_mismatch = 0
+                user_id_matched = 0
+                
+                for doc in document_service.documents.values():
+                    # 检查状态
+                    if doc.status.value != 'completed':
+                        status_filtered += 1
+                        logger.debug(f"文档 {doc.filename} 状态不是completed ({doc.status.value})，跳过")
+                        continue
+                    
+                    # 检查是否有有效的extracted_text（排除提取失败的文档）
+                    if not doc.extracted_text:
+                        no_text_filtered += 1
+                        logger.debug(f"文档 {doc.filename} 没有extracted_text，跳过")
+                        continue
+                    
+                    # 过滤掉提取失败的PDF文档（包含"extraction failed"或"Unable to extract"的提示）
+                    extracted_text_lower = doc.extracted_text.lower()
+                    if "extraction failed" in extracted_text_lower or "unable to extract" in extracted_text_lower:
+                        extraction_failed_filtered += 1
+                        logger.warning(f"文档 {doc.filename} 文本提取失败，跳过: {doc.extracted_text[:100]}")
+                        continue
+                    
+                    # 用户ID过滤
+                    if user_id:
+                        # 处理用户ID映射（支持UUID字符串和test-user-id的映射）
+                        # 将user_id转换为字符串进行比较，避免类型不匹配
+                        user_id_str = str(user_id) if user_id else None
+                        doc_user_id_str = str(doc.user_id) if doc.user_id else None
+                        
+                        # 用户ID映射：auth.py会将test-user-id转换为UUID
+                        # 但文档存储时可能用的是test-user-id
+                        # 所以需要同时匹配UUID和test-user-id
+                        # 支持多种用户ID格式的匹配
+                        user_matched = (
+                            doc_user_id_str == user_id_str or
+                            (user_id_str == "550e8400-e29b-41d4-a716-446655440000" and doc_user_id_str == "test-user-id") or
+                            (user_id_str == "test-user-id" and doc_user_id_str == "550e8400-e29b-41d4-a716-446655440000") or
+                            # 额外的匹配：如果user_id是UUID格式，也匹配test-user-id
+                            (str(user_id_str).startswith("550e8400") and doc_user_id_str == "test-user-id") or
+                            (user_id_str == "test-user-id" and str(doc_user_id_str).startswith("550e8400"))
+                        )
+                        
+                        if user_matched:
+                            documents.append(doc)
+                            user_id_matched += 1
+                            logger.info(f"✅ 文档 {doc.filename} 通过用户ID过滤 (doc.user_id={doc_user_id_str}, query.user_id={user_id_str})")
+                        else:
+                            user_id_mismatch += 1
+                            logger.debug(f"文档 {doc.filename} 用户ID不匹配 (doc.user_id={doc_user_id_str}, query.user_id={user_id_str})，跳过")
+                    else:
+                        # 如果没有提供user_id，返回所有文档（用于调试）
+                        documents.append(doc)
+                        logger.debug(f"文档 {doc.filename} 无用户ID过滤，添加")
+                
+                logger.info(f"文档查找完成统计: 总文档={total_docs}, 状态过滤={status_filtered}, 无文本={no_text_filtered}, 提取失败={extraction_failed_filtered}, 用户ID不匹配={user_id_mismatch}, 用户ID匹配={user_id_matched}, 最终找到={len(documents)} 个文档（用户ID: {user_id}）")
+            
+            if not documents:
+                # 提供更详细的错误信息，帮助调试
+                total_docs = len(document_service.documents)
+                completed_docs = [d for d in document_service.documents.values() if d.status.value == 'completed']
+                
+                # 使用与文档过滤相同的用户ID匹配逻辑
+                user_docs = []
+                if user_id:
+                    user_id_str = str(user_id) if user_id else None
+                    for d in document_service.documents.values():
+                        doc_user_id_str = str(d.user_id) if d.user_id else None
+                        # 使用相同的匹配逻辑
+                        user_matched = (
+                            doc_user_id_str == user_id_str or
+                            (user_id_str == "550e8400-e29b-41d4-a716-446655440000" and doc_user_id_str == "test-user-id") or
+                            (user_id_str == "test-user-id" and doc_user_id_str == "550e8400-e29b-41d4-a716-446655440000") or
+                            (str(user_id_str).startswith("550e8400") and doc_user_id_str == "test-user-id") or
+                            (user_id_str == "test-user-id" and str(doc_user_id_str).startswith("550e8400"))
+                        )
+                        if user_matched:
+                            user_docs.append(d)
+                else:
+                    user_docs = list(document_service.documents.values())
+                
+                logger.warning(f"未找到可用文档 - 总文档数: {total_docs}, 已完成文档数: {len(completed_docs)}, 用户文档数: {len(user_docs)}, 查询用户ID: {user_id}")
+                
+                # 列出所有文档的user_id，帮助调试
+                all_user_ids = set(str(d.user_id) for d in document_service.documents.values())
+                logger.info(f"文档库中所有用户ID: {all_user_ids}")
+                
+                return {
+                    "answer": f"抱歉，当前没有可用的文档内容。\n\n**调试信息：**\n- 总文档数: {total_docs}\n- 已完成文档数: {len(completed_docs)}\n- 查询用户ID: {user_id}\n- 文档库中的用户ID: {list(all_user_ids)}\n\n请先上传文档并等待处理完成（状态显示为'已完成'）。",
+                    "sources": [],
+                    "response_time": time.time() - start_time,
+                    "docs_analyzed": 0,
+                    "error": "没有可用文档",
+                    "debug_info": {
+                        "total_docs": total_docs,
+                        "completed_docs": len(completed_docs),
+                        "user_id": user_id,
+                        "all_user_ids": list(all_user_ids)
+                    }
+                }
+            
+            logger.info(f"找到 {len(documents)} 个文档用于分析")
+            
+            # 格式化文档内容（处理长度限制）
+            # vLLM的max_model_len是12288 tokens（保守估计）
+            # 为了确保有足够空间生成5000字回答，需要严格控制prompt长度
+            # 预留空间：
+            #   - system prompt: ~200 tokens
+            #   - user prompt格式: ~500 tokens（包括prompt模板和用户问题）
+            #   - 回答空间: 7500 tokens（支持5000字）
+            #   - 缓冲: 500 tokens
+            # 文档内容最多: 12288 - 200 - 500 - 7500 - 500 = 2588 tokens ≈ 10000 字符
+            # 为了安全，限制文档内容为10000字符（约2500 tokens），确保有足够空间回答5000字
+            num_docs = len(documents)
+            if num_docs > 0:
+                # 关键优化：限制文档内容总长度，确保prompt不会太长
+                # 根据文档数量动态调整：文档越多，总长度可以适当增加，但每个文档平均长度减少
+                # 目标：在保证5000字回答的前提下，尽可能包含更多文档内容
+                if num_docs <= 10:
+                    max_context_length = 15000  # 文档少时，可以使用更多内容
+                elif num_docs <= 20:
+                    max_context_length = 12000  # 中等数量文档
+                elif num_docs <= 30:
+                    max_context_length = 15000  # 较多文档，增加总长度
+                elif num_docs <= 40:
+                    max_context_length = 18000  # 更多文档，进一步增加
+                else:
+                    max_context_length = 20000  # 最多50个文档，使用更大的总长度
+                
+                # 如果文档很多，优先选择较短的文档，或限制文档数量
+                # 提高限制到50个文档，确保能使用更多文档内容
+                max_docs_limit = 50
+                if num_docs > max_docs_limit:
+                    # 如果文档超过限制，只使用前N个较短的文档
+                    logger.warning(f"文档数量过多({num_docs}个)，为了确保回答完整，将只使用前{max_docs_limit}个文档")
+                    # 按长度排序，优先使用较短的文档
+                    documents = sorted(documents, key=lambda d: len(d.extracted_text) if d.extracted_text else 0)[:max_docs_limit]
+                    num_docs = len(documents)
+                else:
+                    logger.info(f"使用所有 {num_docs} 个文档进行分析")
+                
+                # 根据文档数量动态调整每个文档的空间
+                # 优化空间分配，支持更多文档
+                if num_docs <= 5:
+                    min_chars_per_doc = 1800
+                elif num_docs <= 10:
+                    min_chars_per_doc = 1000
+                elif num_docs <= 20:
+                    min_chars_per_doc = 500
+                elif num_docs <= 30:
+                    min_chars_per_doc = 400
+                elif num_docs <= 40:
+                    min_chars_per_doc = 350
+                elif num_docs <= 50:
+                    min_chars_per_doc = 300
+                else:
+                    min_chars_per_doc = 250
+                
+                # 计算所需的最小空间，但不超过max_context_length
+                min_required = num_docs * min_chars_per_doc
+                max_context_length = min(max_context_length, max(min_required, 6000))
+                
+                logger.info(f"根据文档数量({num_docs})动态调整max_context_length到: {max_context_length:,} 字符，每个文档平均: {max_context_length // num_docs if num_docs > 0 else 0:,} 字符")
+            else:
+                max_context_length = 10000  # 默认值，确保不会太长
+            documents_content = self._format_documents_for_context(documents, max_context_length)
+            logger.info(f"格式化后的文档内容长度: {len(documents_content)} 字符，包含文档数: {len(documents)}")
+            
+            # 创建提示词
+            messages = self._create_analysis_prompt(documents_content, question)
+            
+            # 调用LLM进行分析
+            logger.info(f"调用LLM分析文档内容，问题：{question[:50]}...")
+            
+            # 计算prompt长度，动态调整max_tokens避免400错误
+            prompt_length = len(str(messages))
+            estimated_prompt_tokens = prompt_length // 4  # 粗略估算：1 token ≈ 4字符
+            
+            # vLLM的max_model_len通常是12288或32768，根据实际情况调整
+            # 为了安全，假设max_model_len为12288
+            # 如果prompt很长，需要降低max_tokens避免400错误
+            # 如果prompt较短，可以使用更大的max_tokens以支持5000字输出
+            max_model_len = 12288  # vLLM配置的max_model_len（保守估计）
+            
+            # 计算可用于回答的tokens
+            available_for_response = max_model_len - estimated_prompt_tokens - 500  # 预留500 tokens缓冲
+            
+            # 目标：支持5000字输出，需要约6500-7500 tokens
+            target_max_tokens = 7500  # 目标max_tokens（支持5000字）
+            min_max_tokens = 6000  # 最小max_tokens（确保至少能生成4000-5000字）
+            
+            if estimated_prompt_tokens > max_model_len - 3000:
+                # Prompt太长，但仍要保证最小max_tokens
+                adjusted_max_tokens = max(min_max_tokens, min(available_for_response, 6000))
+                logger.warning(f"Prompt太长（估算{estimated_prompt_tokens} tokens），调整max_tokens到 {adjusted_max_tokens}（确保至少支持4000-5000字）")
+            elif estimated_prompt_tokens > max_model_len - 5000:
+                # Prompt较长，但仍要保证足够的max_tokens
+                adjusted_max_tokens = max(min_max_tokens, min(available_for_response, 7000))
+                logger.info(f"Prompt较长（估算{estimated_prompt_tokens} tokens），调整max_tokens到 {adjusted_max_tokens}（可以支持5000字输出）")
+            else:
+                # Prompt正常或较短，尽量使用更大的max_tokens以支持5000字输出
+                adjusted_max_tokens = min(target_max_tokens, available_for_response, max_tokens)
+                if adjusted_max_tokens >= 6000:
+                    logger.info(f"Prompt正常（估算{estimated_prompt_tokens} tokens），使用max_tokens: {adjusted_max_tokens}（可以支持5000字输出）")
+                else:
+                    # 如果计算出的值太小，至少使用min_max_tokens
+                    adjusted_max_tokens = max(min_max_tokens, adjusted_max_tokens)
+                    logger.info(f"Prompt正常（估算{estimated_prompt_tokens} tokens），使用max_tokens: {adjusted_max_tokens}（确保至少支持4000-5000字）")
+            
+            try:
+                # 检查是否启用合并模式
+                combine_enabled = getattr(settings, 'LLM_COMBINE_ENABLED', False)
+                combine_strategy = getattr(settings, 'LLM_COMBINE_STRATEGY', 'summarize')
+                
+                if combine_enabled:
+                    logger.info(f"启用LLM合并模式，策略: {combine_strategy}")
+                    llm_response = await unified_llm_service.generate_combined(
+                        messages=messages,
+                        max_tokens=adjusted_max_tokens,
+                        temperature=0.8,
+                        strategy=combine_strategy,
+                        repetition_penalty=1.2
+                    )
+                else:
+                    llm_response = await unified_llm_service.generate(
+                        messages=messages,
+                        max_tokens=adjusted_max_tokens,
+                        temperature=0.8,
+                        top_p=0.95,
+                        repetition_penalty=1.2
+                    )
+            except Exception as llm_error:
+                error_str = str(llm_error)
+                # 如果是400错误，可能是prompt太长，尝试减少文档内容
+                if "400" in error_str or "Bad Request" in error_str:
+                    logger.warning(f"LLM调用失败（可能prompt太长），尝试减少文档内容重试...")
+                    # 减少文档内容，但保持足够的max_tokens支持5000字输出
+                    # 减少到8000字符（约2000 tokens），确保prompt不会太长，有足够空间回答
+                    reduced_content = documents_content[:8000] + "\n\n[文档内容已截断，仅显示部分内容以确保回答完整...]"
+                    messages = self._create_analysis_prompt(reduced_content, question)
+                    
+                    # 重新计算prompt tokens
+                    reduced_prompt_length = len(str(messages))
+                    reduced_estimated_prompt_tokens = reduced_prompt_length // 4
+                    reduced_available_for_response = max_model_len - reduced_estimated_prompt_tokens - 500
+                    
+                    # 即使减少文档内容，也要保证足够的max_tokens支持5000字
+                    retry_max_tokens = max(min_max_tokens, min(reduced_available_for_response, target_max_tokens))
+                    logger.info(f"减少文档内容到8000字符后重试，重新计算max_tokens: {retry_max_tokens}（确保支持5000字输出）")
+                    try:
+                        # 重试时也检查合并模式
+                        combine_enabled = getattr(settings, 'LLM_COMBINE_ENABLED', False)
+                        combine_strategy = getattr(settings, 'LLM_COMBINE_STRATEGY', 'summarize')
+                        
+                        if combine_enabled:
+                            llm_response = await unified_llm_service.generate_combined(
+                                messages=messages,
+                                max_tokens=int(retry_max_tokens),
+                                temperature=0.8,
+                                strategy=combine_strategy,
+                                repetition_penalty=1.2
+                            )
+                        else:
+                            llm_response = await unified_llm_service.generate(
+                                messages=messages,
+                                max_tokens=int(retry_max_tokens),
+                                temperature=0.8,
+                                top_p=0.95,
+                                repetition_penalty=1.2
+                            )
+                    except Exception as retry_error:
+                        logger.error(f"重试也失败: {retry_error}")
+                        # 如果重试也失败，返回一个友好的错误消息，但至少返回文档摘要
+                        answer = f"抱歉，LLM服务暂时无法处理此请求（文档内容过长）。\n\n**已找到的文档：**\n"
+                        for doc in documents:
+                            answer += f"- {doc.filename} ({len(doc.extracted_text)} 字符)\n"
+                        answer += f"\n请尝试更简短的问题，或减少文档数量。"
+                        raise Exception(answer)
+                else:
+                    raise
+            
+            # 提取回答内容
+            if hasattr(llm_response, 'content'):
+                answer = llm_response.content
+            elif isinstance(llm_response, dict):
+                answer = llm_response.get('content', str(llm_response))
+            else:
+                answer = str(llm_response)
+            
+            # 清理<think>和<think>标签及其内容
+            import re
+            # 移除<think>标签及其内容（包括多行）
+            answer = re.sub(r'<think>.*?</think>', '', answer, flags=re.DOTALL | re.IGNORECASE)
+            # 移除未闭合的<think>标签及其后的所有内容
+            answer = re.sub(r'<think>.*', '', answer, flags=re.DOTALL | re.IGNORECASE)
+            
+            # 清理Mermaid图表代码和其他图表代码（优先处理，避免代码块被渲染）
+            # 移除Mermaid图表代码块（```mermaid ... ```）
+            answer = re.sub(r'```\s*mermaid\s*[\s\S]*?```', '', answer, flags=re.IGNORECASE | re.MULTILINE)
+            # 移除包含graph TD/LR等的代码块
+            answer = re.sub(r'```[^`]*?graph\s+[TD|LR|BT|RL][\s\S]*?```', '', answer, flags=re.IGNORECASE | re.MULTILINE)
+            # 移除独立的Mermaid代码行（不在代码块中）
+            answer = re.sub(r'^graph\s+[TD|LR|BT|RL].*$', '', answer, flags=re.IGNORECASE | re.MULTILINE)
+            # 移除Mermaid节点定义行（如：A[] --> B{}）
+            answer = re.sub(r'^[\s]*[A-Z]\s*\[.*?\]\s*-->.*$', '', answer, flags=re.MULTILINE)
+            # 移除包含图表、流程图等关键词的代码块
+            code_block_pattern = r'```[^`]*?(?:graph|flowchart|diagram|chart|mermaid)[^`]*?```'
+            answer = re.sub(code_block_pattern, '', answer, flags=re.IGNORECASE | re.MULTILINE)
+            
+            # 清理HTML标签（保留内容）
+            # 移除常见的HTML标签，但保留其内容
+            html_tags = ['<br>', '<BR>', '<br/>', '<br />', '<font[^>]*>', '</font>', '<center[^>]*>', '</center>', 
+                        '<div[^>]*>', '</div>', '<span[^>]*>', '</span>', '<p[^>]*>', '</p>', '<strong>', '</strong>',
+                        '<b>', '</b>', '<em>', '</em>', '<i>', '</i>', '<u>', '</u>']
+            for tag in html_tags:
+                answer = re.sub(tag, '', answer, flags=re.IGNORECASE)
+            
+            # 移除其他HTML标签（保留内容）
+            answer = re.sub(r'<[^>]+>', '', answer)
+            
+            # 清理emoji和图标（所有Unicode emoji范围）
+            emoji_pattern = re.compile(
+                "["
+                "\U0001F600-\U0001F64F"  # emoticons
+                "\U0001F300-\U0001F5FF"  # symbols & pictographs
+                "\U0001F680-\U0001F6FF"  # transport & map symbols
+                "\U0001F1E0-\U0001F1FF"  # flags
+                "\U00002702-\U000027B0"  # dingbats
+                "\U000024C2-\U0001F251"  # enclosed characters
+                "\U0001F900-\U0001F9FF"  # supplemental symbols
+                "\U00002600-\U000026FF"  # miscellaneous symbols
+                "\U00002700-\U000027BF"  # dingbats
+                "\U0001F018-\U0001F270"  # additional symbols
+                "\U0001F300-\U0001F5FF"  # symbols & pictographs
+                "\U0001F600-\U0001F64F"  # emoticons
+                "\U0001F680-\U0001F6FF"  # transport & map symbols
+                "\U0001F700-\U0001F77F"  # alchemical symbols
+                "\U0001F780-\U0001F7FF"  # geometric shapes extended
+                "\U0001F800-\U0001F8FF"  # supplemental arrows-C
+                "\U0001F900-\U0001F9FF"  # supplemental symbols
+                "\U0001FA00-\U0001FA6F"  # chess symbols
+                "\U0001FA70-\U0001FAFF"  # symbols and pictographs extended-A
+                "\U00002600-\U000026FF"  # miscellaneous symbols
+                "\U00002700-\U000027BF"  # dingbats
+                "\U0001F300-\U0001F5FF"  # symbols & pictographs
+                "]+",
+                flags=re.UNICODE
+            )
+            answer = emoji_pattern.sub('', answer)
+            
+            # 清理多余的空行
+            answer = re.sub(r'\n\s*\n\s*\n+', '\n\n', answer)
+            answer = answer.strip()
+            
+            # 记录回答长度和token使用情况
+            answer_length = len(answer)
+            logger.info(f"LLM返回的回答长度: {answer_length} 字符, 使用的max_tokens: {adjusted_max_tokens}")
+            
+            # 验证初始回答是否有效（在清理后验证）
+            # 检查回答是否包含有效的中文或英文内容（至少50个字符）
+            has_valid_content = len(answer.strip()) >= 50 and not answer.strip() in ["", "## 0", "###<>", "##", "###"]
+            
+            # 检查是否包含大量乱码字符（非中英文、数字、标点、Markdown符号）
+            chinese_english_ratio = len(re.findall(r'[\u4e00-\u9fff\w\s\.,!?;:()（）【】""''""''，。！？；：\n\r\*\#\-\+\=\|\[\]\(\)]', answer)) / max(len(answer), 1)
+            
+            # 检查是否仍然包含代码块、图表代码等无效内容（清理后应该没有）
+            # 注意：清理后如果还有这些内容，说明清理失败或内容确实无效
+            has_code_blocks = bool(re.search(r'```[\s\S]*?```', answer)) or bool(re.search(r'graph\s+[TD|LR|BT|RL]', answer, re.IGNORECASE))
+            has_mermaid = bool(re.search(r'mermaid|flowchart|diagram', answer, re.IGNORECASE))
+            has_invalid_chars = bool(re.search(r'[A-Z]\[.*?\]\s*-->|KCIV00|VIP-CS|keysupport', answer))
+            
+            # 检查中文内容比例（应该至少5%是中文，放宽要求）
+            chinese_chars = len(re.findall(r'[\u4e00-\u9fff]', answer))
+            chinese_ratio = chinese_chars / max(len(answer), 1)
+            
+            # 放宽验证条件：只有在明显无效时才拒绝
+            # 注意：如果LLM返回英文内容但内容有效，也应该接受（可能是LLM暂时无法生成中文）
+            # 但如果内容长度足够（>=500字符），即使中文比例低也接受（可能是英文回答）
+            is_invalid = (
+                not has_valid_content or 
+                (chinese_english_ratio < 0.3 and answer_length < 200) or  # 只有很短且乱码才拒绝
+                (has_code_blocks and answer_length < 300 and chinese_ratio < 0.1) or  # 代码块且内容很短且中文很少才拒绝
+                (has_mermaid and answer_length < 300 and chinese_ratio < 0.1) or  # Mermaid且内容很短且中文很少才拒绝
+                (has_invalid_chars and chinese_ratio < 0.05 and answer_length < 200) or  # 无效字符且中文很少且内容很短才拒绝
+                (chinese_ratio < 0.05 and answer_length < 500)  # 中文比例极低且内容较短才拒绝（如果>=500字符，可能是有效的英文回答）
+            )
+            
+            if is_invalid:
+                logger.error(f"⚠️ LLM返回的回答无效（长度: {answer_length}，有效字符比例: {chinese_english_ratio:.2%}，中文比例: {chinese_ratio:.2%}，包含代码块: {has_code_blocks}，包含Mermaid: {has_mermaid}，包含无效字符: {has_invalid_chars}，内容预览: {answer[:200]}），尝试重新生成...")
+                # 如果回答无效，尝试使用更简单的prompt重新生成
+                try:
+                    simple_prompt = f"""你是数据合规分析专家。基于文档内容回答问题。
+
+**文档内容：**
+{documents_content[:3000] if len(documents_content) > 3000 else documents_content}
+
+**用户问题：**
+{question}
+
+请生成至少5000字的详细回答，使用中文简体，标准Markdown格式，禁止emoji和图标。"""
+                    simple_messages = [
+                        {"role": "system", "content": "你是数据合规分析专家。必须使用中文简体，至少5000字，禁止emoji和图标。"},
+                        {"role": "user", "content": simple_prompt}
+                    ]
+                    
+                    combine_enabled = getattr(settings, 'LLM_COMBINE_ENABLED', False)
+                    combine_strategy = getattr(settings, 'LLM_COMBINE_STRATEGY', 'summarize')
+                    
+                    if combine_enabled:
+                        retry_response = await unified_llm_service.generate_combined(
+                            messages=simple_messages,
+                            max_tokens=8000,
+                            temperature=0.8,
+                            strategy=combine_strategy,
+                            repetition_penalty=1.2
+                        )
+                    else:
+                        retry_response = await unified_llm_service.generate(
+                            messages=simple_messages,
+                            max_tokens=8000,
+                            temperature=0.8,
+                            top_p=0.95,
+                            repetition_penalty=1.2
+                        )
+                    
+                    if hasattr(retry_response, 'content'):
+                        retry_answer = retry_response.content
+                    elif isinstance(retry_response, dict):
+                        retry_answer = retry_response.get('content', str(retry_response))
+                    else:
+                        retry_answer = str(retry_response)
+                    
+                    # 清理retry回答
+                    retry_answer = re.sub(r'<think>.*?</think>', '', retry_answer, flags=re.DOTALL | re.IGNORECASE)
+                    retry_answer = re.sub(r'<think>.*', '', retry_answer, flags=re.DOTALL | re.IGNORECASE)
+                    retry_answer = emoji_pattern.sub('', retry_answer)
+                    retry_answer = re.sub(r'\n\s*\n\s*\n+', '\n\n', retry_answer)
+                    retry_answer = retry_answer.strip()
+                    
+                    # 验证重新生成的回答（放宽条件）
+                    retry_chinese_ratio = len(re.findall(r'[\u4e00-\u9fff]', retry_answer)) / max(len(retry_answer), 1)
+                    retry_has_code = bool(re.search(r'```[\s\S]*?```|graph\s+[TD|LR|BT|RL]|mermaid|flowchart', retry_answer, re.IGNORECASE))
+                    retry_valid = (
+                        len(retry_answer) > 100 and 
+                        retry_answer.strip() not in ["", "## 0", "###<>", "##", "###"] and
+                        (retry_chinese_ratio >= 0.05 or len(retry_answer) > 500) and  # 放宽中文比例要求，或内容较长
+                        not (retry_has_code and len(retry_answer) < 300 and retry_chinese_ratio < 0.1)  # 只有代码块且内容很短且中文很少才拒绝
+                    )
+                    
+                    if retry_valid:
+                        logger.info(f"重新生成成功！新回答长度: {len(retry_answer)} 字符，中文比例: {retry_chinese_ratio:.2%}")
+                        answer = retry_answer
+                        answer_length = len(answer)
+                        llm_response = retry_response
+                    else:
+                        logger.error(f"重新生成也失败，回答仍然无效（长度: {len(retry_answer)}，中文比例: {retry_chinese_ratio:.2%}，包含代码: {retry_has_code}）")
+                        # 如果重新生成也失败，返回友好的错误消息
+                        answer = "抱歉，LLM服务返回的内容格式不正确，无法生成有效的分析报告。请稍后重试，或尝试简化您的问题。"
+                        answer_length = len(answer)
+                except Exception as retry_error:
+                    logger.error(f"重新生成失败: {retry_error}")
+            
+            # 检查回答是否达到5000字要求，如果不足则强制扩展
+            max_extension_attempts = 5  # 最多尝试5次扩展
+            extension_attempt = 0
+            
+            while answer_length < 5000 and extension_attempt < max_extension_attempts:
+                extension_attempt += 1
+                logger.warning(f"⚠️ 回答长度不足5000字（当前: {answer_length} 字符），尝试扩展回答（第 {extension_attempt}/{max_extension_attempts} 次）...")
+                
+                # 重新计算可用于扩展的tokens
+                # 使用一个保守的估计：至少保留6000 tokens用于扩展
+                # 如果available_for_response太小，使用固定值确保扩展成功
+                if available_for_response < 5000:
+                    # 如果可用空间太小，使用固定值
+                    extension_max_tokens = 6000
+                    logger.warning(f"可用空间较小（{available_for_response}），使用固定值6000 tokens进行扩展")
+                else:
+                    extension_max_tokens = max(6000, min(available_for_response * 0.9, 8000))  # 使用90%的可用空间，至少6000 tokens，最多8000 tokens
+                
+                logger.info(f"扩展尝试 {extension_attempt}/{max_extension_attempts}，使用max_tokens: {extension_max_tokens}，当前回答长度: {answer_length} 字符")
+                
+                try:
+                    # 创建扩展prompt，基于原始文档内容和问题，要求继续扩展当前回答
+                    # 如果当前回答太长，只包含最后一部分（避免prompt太长）
+                    answer_preview = answer if len(answer) <= 3000 else answer[-3000:] + "\n\n[以上是当前回答的结尾部分，请在此基础上继续扩展...]"
+                    
+                    extension_prompt = f"""你是一位专业的数据合规分析专家。请基于以下文档内容和用户问题，继续扩展当前回答，确保总字数达到5000字以上。
+
+**原始文档内容：**
+{documents_content[:8000] if len(documents_content) > 8000 else documents_content}
+
+**用户问题：**
+{question}
+
+**当前回答（需要在此基础上扩展，当前长度：{answer_length}字）：**
+{answer_preview}
+
+**扩展要求（重要）：**
+1. **必须保持原有回答的所有内容不变**
+2. **在此基础上补充更多细节、深度分析、具体案例**
+3. **每个要点至少300-500字的详细正文内容，不能只有标题**
+4. **使用多级标题（##、###）组织内容，但每个标题后必须有详细的正文内容**
+5. **必须确保总字数达到5000字以上（当前只有{answer_length}字，需要至少再增加{5000 - answer_length}字）**
+6. **如果文档内容充足，可以扩展到6000-8000字**
+7. **引用文档中的具体内容，并详细分析**
+8. **不要重复已有内容，只添加新的分析和细节**
+9. **禁止只生成目录或大纲，必须生成完整的详细正文内容**
+10. **如果当前回答只有目录或大纲，请为每个章节补充详细的正文内容**
+11. **严格禁止使用任何emoji、图标、表情符号、特殊Unicode字符，只能使用纯文本和标准Markdown格式**
+
+请继续扩展回答，确保达到5000字以上。**必须生成完整的详细正文内容，不能只生成目录或大纲**。**严格禁止使用任何emoji、图标、表情符号**。如果当前回答只有{answer_length}字，你需要生成一个完整的、至少5000字的详细回答。"""
+                    
+                    extension_messages = [
+                        {"role": "system", "content": f"你是一位专业的数据合规分析专家。你必须生成至少5000字的详细回答。当前回答只有{answer_length}字，你需要生成一个完整的、至少5000字的回答。"},
+                        {"role": "user", "content": extension_prompt}
+                    ]
+                    
+                    # 计算扩展prompt的长度，如果太长则减少文档内容
+                    extension_prompt_length = len(str(extension_messages))
+                    estimated_extension_prompt_tokens = extension_prompt_length // 4
+                    if estimated_extension_prompt_tokens > 3000:
+                        logger.warning(f"扩展prompt太长（估算{estimated_extension_prompt_tokens} tokens），减少文档内容...")
+                        # 减少文档内容到5000字符
+                        reduced_doc_content = documents_content[:5000] + "\n\n[文档内容已截断，仅显示部分内容以确保扩展成功...]"
+                        extension_prompt = f"""你是一位专业的数据合规分析专家。请基于以下文档内容和用户问题，继续扩展当前回答，确保总字数达到5000字以上。
+
+**原始文档内容：**
+{reduced_doc_content}
+
+**用户问题：**
+{question}
+
+**当前回答（需要在此基础上扩展，当前长度：{answer_length}字）：**
+{answer_preview}
+
+**扩展要求（重要）：**
+1. **必须保持原有回答的所有内容不变**
+2. **在此基础上补充更多细节、深度分析、具体案例**
+3. **每个要点至少300-500字的详细正文内容，不能只有标题**
+4. **使用多级标题（##、###）组织内容，但每个标题后必须有详细的正文内容**
+5. **必须确保总字数达到5000字以上（当前只有{answer_length}字，需要至少再增加{5000 - answer_length}字）**
+6. **如果文档内容充足，可以扩展到6000-8000字**
+7. **引用文档中的具体内容，并详细分析**
+8. **不要重复已有内容，只添加新的分析和细节**
+9. **禁止只生成目录或大纲，必须生成完整的详细正文内容**
+10. **如果当前回答只有目录或大纲，请为每个章节补充详细的正文内容**
+11. **严格禁止使用任何emoji、图标、表情符号、特殊Unicode字符，只能使用纯文本和标准Markdown格式**
+12. **严格禁止生成Mermaid图表代码、流程图代码或任何图表代码**
+13. **禁止使用代码块（```），除非是必要的代码示例**
+
+请继续扩展回答，确保达到5000字以上。**必须生成完整的详细正文内容，不能只生成目录或大纲**。**严格禁止使用任何emoji、图标、表情符号**。**严格禁止生成Mermaid图表代码或任何图表代码**。如果当前回答只有{answer_length}字，你需要生成一个完整的、至少5000字的详细回答。"""
+                        extension_messages = [
+                            {"role": "system", "content": f"你是一位专业的数据合规分析专家。你必须生成至少5000字的详细回答。当前回答只有{answer_length}字，你需要生成一个完整的、至少5000字的回答。"},
+                            {"role": "user", "content": extension_prompt}
+                        ]
+                    
+                    logger.info(f"开始扩展回答，使用max_tokens: {int(extension_max_tokens)}，扩展prompt估算tokens: {estimated_extension_prompt_tokens}")
+                    
+                    # 扩展时也检查是否启用合并模式
+                    combine_enabled = getattr(settings, 'LLM_COMBINE_ENABLED', False)
+                    combine_strategy = getattr(settings, 'LLM_COMBINE_STRATEGY', 'summarize')
+                    
+                    if combine_enabled:
+                        logger.info(f"扩展时也启用LLM合并模式，策略: {combine_strategy}")
+                        extension_response = await unified_llm_service.generate_combined(
+                            messages=extension_messages,
+                            max_tokens=int(extension_max_tokens),
+                            temperature=0.8,
+                            strategy=combine_strategy,
+                            repetition_penalty=1.2
+                        )
+                    else:
+                        extension_response = await unified_llm_service.generate(
+                            messages=extension_messages,
+                            max_tokens=int(extension_max_tokens),
+                            temperature=0.8,
+                            top_p=0.95,
+                            repetition_penalty=1.2
+                        )
+                    
+                    if hasattr(extension_response, 'content'):
+                        extended_answer = extension_response.content
+                    elif isinstance(extension_response, dict):
+                        extended_answer = extension_response.get('content', str(extension_response))
+                    else:
+                        extended_answer = str(extension_response)
+                    
+                    # 清理扩展回答中的<think>和<think>标签
+                    extended_answer = re.sub(r'<think>.*?</think>', '', extended_answer, flags=re.DOTALL | re.IGNORECASE)
+                    extended_answer = re.sub(r'<think>.*', '', extended_answer, flags=re.DOTALL | re.IGNORECASE)
+                    extended_answer = re.sub(r'<think>.*?</think>', '', extended_answer, flags=re.DOTALL | re.IGNORECASE)
+                    extended_answer = re.sub(r'<think>.*', '', extended_answer, flags=re.DOTALL | re.IGNORECASE)
+                    
+                    # 清理emoji和图标
+                    extended_answer = emoji_pattern.sub('', extended_answer)
+                    
+                    extended_answer = re.sub(r'\n\s*\n\s*\n+', '\n\n', extended_answer)
+                    extended_answer = extended_answer.strip()
+                    
+                    extended_length = len(extended_answer)
+                    
+                    # 验证扩展回答是否有效（至少包含一些有意义的内容）
+                    if extended_length < 100 or extended_answer.strip() in ["", "## 0", "###<>", "##", "###"]:
+                        logger.warning(f"扩展回答无效（长度: {extended_length}，内容: {extended_answer[:50]}），跳过此次扩展")
+                        if extension_attempt >= max_extension_attempts:
+                            logger.error(f"已达到最大扩展次数，停止扩展")
+                            break
+                        continue
+                    
+                    # 检查扩展回答是否包含原回答的内容，如果不包含，则追加而不是替换
+                    if answer not in extended_answer and extended_answer not in answer:
+                        # 扩展回答是新的内容，追加到原回答后面
+                        logger.info(f"扩展回答是新的内容，追加到原回答后面")
+                        combined_answer = answer + "\n\n" + extended_answer
+                        combined_length = len(combined_answer)
+                        if combined_length > answer_length:
+                            logger.info(f"扩展成功（追加模式）！新回答长度: {combined_length} 字符（原: {answer_length} 字符），增加了 {combined_length - answer_length} 字符")
+                            answer = combined_answer
+                            answer_length = combined_length
+                            llm_response = extension_response
+                        else:
+                            logger.warning(f"追加后长度未增加，跳过此次扩展")
+                            if extension_attempt >= max_extension_attempts:
+                                logger.error(f"已达到最大扩展次数，停止扩展")
+                                break
+                            continue
+                    elif extended_length > answer_length:
+                        # 扩展回答包含原回答，且长度更长，使用扩展回答
+                        logger.info(f"扩展成功！新回答长度: {extended_length} 字符（原: {answer_length} 字符），增加了 {extended_length - answer_length} 字符")
+                        answer = extended_answer
+                        answer_length = extended_length
+                        llm_response = extension_response
+                    else:
+                        logger.warning(f"扩展失败：新回答长度 {extended_length} 字符，未超过原回答 {answer_length} 字符")
+                        # 不要立即break，继续尝试下一次扩展
+                        # 但如果是最后一次尝试，则停止
+                        if extension_attempt >= max_extension_attempts:
+                            logger.error(f"已达到最大扩展次数，停止扩展")
+                            break
+                        # 继续下一次尝试
+                        continue
+                    
+                    # 如果已经达到5000字，退出循环
+                    if answer_length >= 5000:
+                        logger.info(f"✅ 回答已扩展至 {answer_length} 字符，达到5000字要求")
+                        break
+                    
+                    # 如果已经达到8000字，立即停止扩展
+                    if answer_length >= 8000:
+                        logger.info(f"✅ 回答已扩展至 {answer_length} 字符，达到8000字上限，停止扩展")
+                        break
+                        
+                except Exception as ext_error:
+                    logger.warning(f"扩展回答失败（第 {extension_attempt} 次）: {ext_error}")
+                    if extension_attempt >= max_extension_attempts:
+                        logger.error(f"已达到最大扩展次数，停止扩展")
+                        break
+            
+            # 如果最终仍然不足5000字，强制再次扩展
+            if answer_length < 5000:
+                logger.error(f"⚠️ 最终回答长度仍不足5000字（当前: {answer_length} 字符），已尝试 {extension_attempt} 次扩展，强制再次扩展...")
+                # 强制再次扩展，使用更大的max_tokens
+                try:
+                    force_extension_max_tokens = 10000  # 使用更大的tokens确保扩展成功
+                    force_extension_prompt = f"""你是一位专业的数据合规分析专家。当前回答只有{answer_length}字，必须扩展至至少5000字。
+
+**原始文档内容：**
+{documents_content[:10000] if len(documents_content) > 10000 else documents_content}
+
+**用户问题：**
+{question}
+
+**当前回答（必须在此基础上扩展，当前长度：{answer_length}字）：**
+{answer if len(answer) <= 4000 else answer[-4000:]}
+
+**强制扩展要求：**
+1. **必须保持原有回答的所有内容不变**
+2. **必须扩展至至少5000字（当前只有{answer_length}字，需要至少再增加{5000 - answer_length}字）**
+3. **每个章节标题后必须包含至少300-500字的详细正文内容**
+4. **严格禁止使用任何emoji、图标、表情符号，只能使用纯文本和标准Markdown格式**
+5. **必须使用中文简体**
+6. **严格禁止生成Mermaid图表代码、流程图代码或任何图表代码**
+7. **禁止使用代码块（```），除非是必要的代码示例**
+
+请立即扩展回答至至少5000字。**严格禁止生成Mermaid图表代码或任何图表代码**。"""
+                    
+                    force_extension_messages = [
+                        {"role": "system", "content": "你是一位专业的数据合规分析专家。你必须生成至少5000字的详细回答，禁止使用emoji和图标。"},
+                        {"role": "user", "content": force_extension_prompt}
+                    ]
+                    
+                    combine_enabled = getattr(settings, 'LLM_COMBINE_ENABLED', False)
+                    combine_strategy = getattr(settings, 'LLM_COMBINE_STRATEGY', 'summarize')
+                    
+                    if combine_enabled:
+                        force_extension_response = await unified_llm_service.generate_combined(
+                            messages=force_extension_messages,
+                            max_tokens=force_extension_max_tokens,
+                            temperature=0.8,
+                            strategy=combine_strategy,
+                            repetition_penalty=1.2
+                        )
+                    else:
+                        force_extension_response = await unified_llm_service.generate(
+                            messages=force_extension_messages,
+                            max_tokens=force_extension_max_tokens,
+                            temperature=0.8,
+                            top_p=0.95,
+                            repetition_penalty=1.2
+                        )
+                    
+                    if hasattr(force_extension_response, 'content'):
+                        force_extended_answer = force_extension_response.content
+                    elif isinstance(force_extension_response, dict):
+                        force_extended_answer = force_extension_response.get('content', str(force_extension_response))
+                    else:
+                        force_extended_answer = str(force_extension_response)
+                    
+                    # 清理emoji和图标
+                    force_extended_answer = emoji_pattern.sub('', force_extended_answer)
+                    force_extended_answer = re.sub(r'<think>.*?</think>', '', force_extended_answer, flags=re.DOTALL | re.IGNORECASE)
+                    force_extended_answer = re.sub(r'<think>.*', '', force_extended_answer, flags=re.DOTALL | re.IGNORECASE)
+                    force_extended_answer = re.sub(r'\n\s*\n\s*\n+', '\n\n', force_extended_answer)
+                    force_extended_answer = force_extended_answer.strip()
+                    
+                    force_extended_length = len(force_extended_answer)
+                    
+                    # 验证强制扩展回答是否有效
+                    if force_extended_length < 100 or force_extended_answer.strip() in ["", "## 0", "###<>", "##", "###"]:
+                        logger.warning(f"强制扩展回答无效（长度: {force_extended_length}，内容: {force_extended_answer[:50]}），保留原回答")
+                    elif answer not in force_extended_answer and force_extended_answer not in answer:
+                        # 强制扩展回答是新的内容，追加到原回答后面
+                        logger.info(f"强制扩展回答是新的内容，追加到原回答后面")
+                        combined_answer = answer + "\n\n" + force_extended_answer
+                        combined_length = len(combined_answer)
+                        if combined_length > answer_length:
+                            logger.info(f"强制扩展成功（追加模式）！新回答长度: {combined_length} 字符（原: {answer_length} 字符）")
+                            answer = combined_answer
+                            answer_length = combined_length
+                            llm_response = force_extension_response
+                    elif force_extended_length > answer_length:
+                        # 强制扩展回答包含原回答，且长度更长，使用强制扩展回答
+                        logger.info(f"强制扩展成功！新回答长度: {force_extended_length} 字符（原: {answer_length} 字符）")
+                        answer = force_extended_answer
+                        answer_length = force_extended_length
+                        llm_response = force_extension_response
+                    else:
+                        logger.warning(f"强制扩展失败：新回答长度 {force_extended_length} 字符，未超过原回答 {answer_length} 字符")
+                except Exception as force_error:
+                    logger.error(f"强制扩展失败: {force_error}")
+                    # 如果强制扩展也失败，至少记录错误，但保留原回答
+            
+            # 检查token使用情况（如果有）
+            if hasattr(llm_response, 'usage'):
+                usage = llm_response.usage
+                if hasattr(usage, 'completion_tokens'):
+                    completion_tokens = usage.completion_tokens
+                    logger.info(f"实际使用的completion_tokens: {completion_tokens}, max_tokens: {adjusted_max_tokens}")
+                    # 如果使用了接近max_tokens的tokens，可能被截断
+                    if completion_tokens >= adjusted_max_tokens * 0.9:
+                        logger.warning(f"⚠️ 回答可能被截断！使用了 {completion_tokens}/{adjusted_max_tokens} tokens ({(completion_tokens/adjusted_max_tokens)*100:.1f}%)")
+            elif isinstance(llm_response, dict) and 'usage' in llm_response:
+                usage = llm_response['usage']
+                completion_tokens = usage.get('completion_tokens', 0)
+                if completion_tokens > 0:
+                    logger.info(f"实际使用的completion_tokens: {completion_tokens}, max_tokens: {adjusted_max_tokens}")
+                    if completion_tokens >= adjusted_max_tokens * 0.9:
+                        logger.warning(f"⚠️ 回答可能被截断！使用了 {completion_tokens}/{adjusted_max_tokens} tokens ({(completion_tokens/adjusted_max_tokens)*100:.1f}%)")
+            
+            # 检查回答是否包含"待续"等截断标记
+            if "待续" in answer or "未完" in answer or "..." in answer[-10:]:
+                logger.warning(f"⚠️ 回答中包含截断标记！回答长度: {answer_length} 字符")
+                # 如果回答被截断，尝试增加max_tokens重试（如果还有空间）
+                if answer_length < 3000 and adjusted_max_tokens < available_for_response * 0.8:
+                    logger.info(f"尝试增加max_tokens重试，当前: {adjusted_max_tokens}, 可用: {available_for_response}")
+                    # 增加max_tokens重试
+                    retry_max_tokens = min(available_for_response, adjusted_max_tokens * 1.5, 10000)
+                    if retry_max_tokens > adjusted_max_tokens:
+                        logger.info(f"重试LLM调用，使用更大的max_tokens: {retry_max_tokens}")
+                        try:
+                            # 重试时也检查合并模式
+                            combine_enabled = getattr(settings, 'LLM_COMBINE_ENABLED', False)
+                            combine_strategy = getattr(settings, 'LLM_COMBINE_STRATEGY', 'summarize')
+                            
+                            if combine_enabled:
+                                retry_response = await unified_llm_service.generate_combined(
+                                    messages=messages,
+                                    max_tokens=int(retry_max_tokens),
+                                    temperature=0.8,
+                                    strategy=combine_strategy,
+                                    repetition_penalty=1.2
+                                )
+                            else:
+                                retry_response = await unified_llm_service.generate(
+                                    messages=messages,
+                                    max_tokens=int(retry_max_tokens),
+                                    temperature=0.8,
+                                    top_p=0.95,
+                                    repetition_penalty=1.2
+                                )
+                            if hasattr(retry_response, 'content'):
+                                retry_answer = retry_response.content
+                            elif isinstance(retry_response, dict):
+                                retry_answer = retry_response.get('content', str(retry_response))
+                            else:
+                                retry_answer = str(retry_response)
+                            
+                            if len(retry_answer) > answer_length:
+                                logger.info(f"重试成功！新回答长度: {len(retry_answer)} 字符（原: {answer_length} 字符）")
+                                answer = retry_answer
+                                llm_response = retry_response
+                        except Exception as retry_error:
+                            logger.warning(f"重试失败: {retry_error}，继续使用原回答")
+            
+            # 格式化来源信息
+            sources = [
+                {
+                    "content": doc.extracted_text[:200] + "..." if len(doc.extracted_text) > 200 else doc.extracted_text,
+                    "filename": doc.filename,
+                    "metadata": {
+                        "document_id": str(doc.id),
+                        "user_id": doc.user_id,
+                        "created_at": doc.created_at.isoformat() if hasattr(doc, 'created_at') and doc.created_at else None,
+                        "file_type": doc.file_type.value if hasattr(doc, 'file_type') else None
+                    }
+                }
+                for doc in documents
+            ]
+            
+            # 最终验证：在返回前再次检查内容质量（放宽条件，避免误判）
+            final_chinese_ratio = len(re.findall(r'[\u4e00-\u9fff]', answer)) / max(len(answer), 1)
+            final_has_code = bool(re.search(r'```[\s\S]*?```|graph\s+[TD|LR|BT|RL]|mermaid|flowchart|KCIV00|VIP-CS', answer, re.IGNORECASE))
+            
+            # 放宽最终验证：只有在明显无效时才返回错误
+            # 如果内容长度足够（>=500字符），即使中文比例稍低也接受（可能是有效的英文回答）
+            # 如果内容长度>=300字符，即使有一些问题也接受（可能是清理不彻底）
+            final_valid = (
+                len(answer) >= 100 and
+                (
+                    (final_chinese_ratio >= 0.05) or  # 中文比例至少5%
+                    (len(answer) >= 500)  # 或者内容足够长（可能是有效的英文回答）
+                ) and
+                not (final_has_code and len(answer) < 300 and final_chinese_ratio < 0.1)  # 只有代码块且内容很短且中文很少才拒绝
+            )
+            
+            # 如果内容主要是英文但有效，添加提示
+            if final_valid and final_chinese_ratio < 0.1 and len(answer) >= 500:
+                logger.warning(f"回答主要是英文（中文比例: {final_chinese_ratio:.2%}），但内容长度足够，接受并添加提示")
+                if not answer.startswith("⚠️"):
+                    answer = f"⚠️ **注意：** 以下回答主要是英文内容。如果需要中文回答，请重新提问。\n\n{answer}"
+            
+            if not final_valid:
+                logger.error(f"⚠️ 最终回答验证失败（长度: {len(answer)}，中文比例: {final_chinese_ratio:.2%}，包含代码: {final_has_code}）")
+                # 如果内容长度足够（>=300字符），即使验证失败也尝试返回，但添加警告
+                if len(answer) >= 300:
+                    logger.warning(f"内容长度足够（{len(answer)}字符），即使验证失败也返回，但添加警告")
+                    # 再次尝试清理代码块（可能清理不彻底）
+                    answer_cleaned = re.sub(r'```[\s\S]*?```', '', answer, flags=re.IGNORECASE | re.MULTILINE)
+                    answer_cleaned = re.sub(r'graph\s+[TD|LR|BT|RL].*', '', answer_cleaned, flags=re.IGNORECASE | re.MULTILINE)
+                    answer_cleaned = re.sub(r'[A-Z]\[.*?\]\s*-->.*', '', answer_cleaned, flags=re.MULTILINE)
+                    answer_cleaned = re.sub(r'KCIV00|VIP-CS|keysupport', '', answer_cleaned, flags=re.IGNORECASE)
+                    answer_cleaned = re.sub(r'\n\s*\n\s*\n+', '\n\n', answer_cleaned).strip()
+                    
+                    if len(answer_cleaned) >= 200:
+                        logger.info(f"清理后内容长度: {len(answer_cleaned)}字符，使用清理后的内容")
+                        answer = answer_cleaned
+                    else:
+                        answer = f"⚠️ **注意：** LLM返回的内容可能包含一些格式问题，但已尽力清理。\n\n{answer}\n\n---\n\n*如果内容不符合预期，请尝试重新提问或简化问题。*"
+                else:
+                    answer = "抱歉，LLM服务返回的内容格式不正确，无法生成有效的分析报告。请稍后重试，或尝试简化您的问题。\n\n**可能的原因：**\n1. 文档内容过于复杂\n2. LLM服务暂时异常\n3. 请尝试更具体的问题"
+            
+            response_time = time.time() - start_time
+            
+            logger.info(f"文档分析完成，耗时：{response_time:.2f}秒，分析了 {len(documents)} 个文档，最终回答长度: {len(answer)} 字符，中文比例: {final_chinese_ratio:.2%}")
+            
+            return {
+                "answer": answer,
+                "sources": sources,
+                "response_time": response_time,
+                "docs_analyzed": len(documents)
+            }
+            
+        except Exception as e:
+            logger.error(f"文档分析失败: {e}", exc_info=True)
+            
+            # 如果错误信息中包含文档列表，说明文档是找到了的，只是LLM调用失败
+            error_str = str(e)
+            docs_found = 0
+            if "已找到的文档" in error_str:
+                # 从错误信息中提取文档数量（如果有）
+                # 这种情况下，文档是找到了的，只是LLM调用失败
+                # 尝试从上下文中获取文档数量
+                try:
+                    # 如果documents变量存在，使用它
+                    if 'documents' in locals() and documents:
+                        docs_found = len(documents)
+                except:
+                    pass
+            
+            return {
+                "answer": f"抱歉，分析文档时出现错误：{str(e)}",
+                "sources": [],
+                "response_time": time.time() - start_time,
+                "docs_analyzed": docs_found,
+                "error": str(e)
+            }
+
+
+# 创建全局实例
+simple_document_analysis_service = SimpleDocumentAnalysisService()
+

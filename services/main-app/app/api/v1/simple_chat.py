@@ -9,6 +9,10 @@ from pydantic import BaseModel
 
 from app.core.security import get_current_active_user
 from app.services.simple_rag_service import simple_rag_service
+<<<<<<< HEAD
+=======
+from app.services.rag_adapter import rag_adapter
+>>>>>>> archive
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +49,7 @@ async def ask_question(
                 detail="问题不能为空"
             )
         
+<<<<<<< HEAD
         # 使用简化的RAG服务
         result = await simple_rag_service.ask_question(request.question)
         
@@ -55,6 +60,36 @@ async def ask_question(
             docs_retrieved=result.get("docs_retrieved", 0),
             error=result.get("error")
         )
+=======
+        # 优先使用UnifiedRAGService（新架构）
+        try:
+            result = await rag_adapter.query(
+                query=request.question,
+                top_k=20,
+                rerank_k=5,
+                use_reranking=True
+            )
+            
+            return SimpleChatResponse(
+                answer=result.get("answer", "抱歉，无法回答您的问题。"),
+                sources=result.get("sources", []),
+                response_time=result.get("response_time", 0.0),
+                docs_retrieved=result.get("docs_retrieved", 0),
+                error=result.get("error")
+            )
+        except Exception as e:
+            logger.warning(f"UnifiedRAGService失败，回退到SimpleRAGService: {e}")
+            # 回退到旧的SimpleRAGService
+            result = await simple_rag_service.ask_question(request.question)
+            
+            return SimpleChatResponse(
+                answer=result.get("answer", "抱歉，无法回答您的问题。"),
+                sources=result.get("sources", []),
+                response_time=result.get("response_time", 0.0),
+                docs_retrieved=result.get("docs_retrieved", 0),
+                error=result.get("error")
+            )
+>>>>>>> archive
         
     except Exception as e:
         logger.error(f"简单聊天API错误: {e}")

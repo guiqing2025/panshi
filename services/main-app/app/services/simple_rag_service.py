@@ -7,9 +7,17 @@ import time
 from typing import List, Dict, Any, Optional
 from langchain_community.vectorstores import Chroma
 from langchain_community.embeddings import HuggingFaceEmbeddings
+<<<<<<< HEAD
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import RunnablePassthrough
 from langchain_core.output_parsers import StrOutputParser
+=======
+from langchain_core.embeddings import Embeddings
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.runnables import RunnablePassthrough
+from langchain_core.output_parsers import StrOutputParser
+import requests
+>>>>>>> archive
 
 from app.core.config import settings
 from app.services.llm_service_enhanced import unified_llm_service
@@ -17,6 +25,68 @@ from app.services.llm_service_enhanced import unified_llm_service
 logger = logging.getLogger(__name__)
 
 
+<<<<<<< HEAD
+=======
+class LocalEmbeddingService(Embeddings):
+    """使用本地embedding服务API的Embeddings类"""
+    
+    def __init__(self, api_base: str = None, api_key: str = None, model: str = None):
+        self.api_base = api_base or getattr(settings, 'EMBEDDING_API_BASE', 'http://localhost:8010/v1')
+        self.api_key = api_key or getattr(settings, 'EMBEDDING_API_KEY', '123456')
+        self.model = model or getattr(settings, 'EMBEDDING_MODEL', 'Qwen3-Embedding-8B')
+        # 如果API地址没有/v1后缀，添加它
+        if not self.api_base.endswith('/v1'):
+            if self.api_base.endswith('/'):
+                self.api_base = self.api_base.rstrip('/') + '/v1'
+            else:
+                self.api_base = self.api_base + '/v1'
+    
+    def embed_documents(self, texts: List[str]) -> List[List[float]]:
+        """生成文档的embeddings"""
+        try:
+            headers = {
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": "application/json"
+            }
+            # 适配不同的API格式
+            if '/v1' in self.api_base:
+                # OpenAI兼容格式
+                data = {"input": texts, "model": self.model}
+            else:
+                # 自定义格式
+                data = {"texts": texts, "model": self.model}
+            
+            response = requests.post(
+                f"{self.api_base}/embeddings",
+                json=data,
+                headers=headers,
+                timeout=30
+            )
+            
+            if response.status_code == 200:
+                result = response.json()
+                # 处理不同的响应格式
+                if 'data' in result:
+                    return [item["embedding"] for item in result["data"]]
+                elif 'embeddings' in result:
+                    return result["embeddings"]
+                else:
+                    logger.error(f"未知的响应格式: {result}")
+                    return []
+            else:
+                logger.error(f"Embedding API错误: {response.status_code} - {response.text}")
+                return []
+        except Exception as e:
+            logger.error(f"生成embeddings失败: {e}")
+            return []
+    
+    def embed_query(self, text: str) -> List[float]:
+        """生成查询的embedding"""
+        embeddings = self.embed_documents([text])
+        return embeddings[0] if embeddings else []
+
+
+>>>>>>> archive
 class SimpleRAGService:
     """简化的RAG服务，专注于文档库问答"""
     
@@ -33,6 +103,7 @@ class SimpleRAGService:
             return
             
         try:
+<<<<<<< HEAD
             # 初始化嵌入模型
             self.embeddings = HuggingFaceEmbeddings(
                 model_name="sentence-transformers/all-MiniLM-L6-v2",
@@ -42,6 +113,58 @@ class SimpleRAGService:
             
             # 初始化向量存储
             await self._init_vector_store()
+=======
+            # 优先使用本地embedding服务API
+            embedding_api_base = getattr(settings, 'EMBEDDING_API_BASE', 'http://localhost:8010/v1')
+            embedding_api_base_alt = 'http://localhost:8002'  # 备用地址
+            
+            # 尝试连接本地embedding服务
+            try:
+                # 测试本地embedding服务是否可用（使用/v1/models端点）
+                test_url = embedding_api_base.rstrip('/') + '/models'
+                headers = {"Authorization": "Bearer 123456"}
+                response = requests.get(test_url, headers=headers, timeout=3)
+                if response.status_code == 200:
+                    logger.info(f"使用本地embedding服务: {embedding_api_base}")
+                    self.embeddings = LocalEmbeddingService()
+                    logger.info("本地embedding服务初始化成功")
+                else:
+                    raise Exception(f"服务返回状态码: {response.status_code}")
+            except Exception as e1:
+                logger.warning(f"本地embedding服务不可用 ({embedding_api_base}): {e1}")
+                # 尝试备用地址
+                try:
+                    test_url = embedding_api_base_alt.rstrip('/') + '/health'
+                    response = requests.get(test_url, timeout=2)
+                    if response.status_code == 200:
+                        logger.info(f"使用备用embedding服务: {embedding_api_base_alt}")
+                        self.embeddings = LocalEmbeddingService(api_base=embedding_api_base_alt)
+                        logger.info("备用embedding服务初始化成功")
+                    else:
+                        raise Exception(f"备用服务返回状态码: {response.status_code}")
+                except Exception as e2:
+                    logger.warning(f"备用embedding服务也不可用: {e2}")
+                    # 最后回退到HuggingFace模型（如果可用）
+                    try:
+                        logger.info("回退到HuggingFace本地模型")
+                        self.embeddings = HuggingFaceEmbeddings(
+                            model_name="sentence-transformers/all-MiniLM-L6-v2",
+                            model_kwargs={'device': 'cpu', 'local_files_only': True},
+                            encode_kwargs={'normalize_embeddings': True}
+                        )
+                        logger.info("HuggingFace模型加载成功（离线模式）")
+                    except Exception as e3:
+                        logger.error(f"所有embedding方式都失败: {e3}")
+                        logger.warning("服务将在没有嵌入模型的情况下启动，某些功能可能不可用")
+                        self.embeddings = None
+            
+            # 初始化向量存储（仅在模型加载成功时）
+            if self.embeddings:
+                await self._init_vector_store()
+            else:
+                logger.warning("跳过向量存储初始化（嵌入模型未加载）")
+                self.vector_store = None
+>>>>>>> archive
             
             # 初始化检索器
             if self.vector_store:
