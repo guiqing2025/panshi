@@ -229,3 +229,11 @@ production/data/
 *.json
 *.log
 *.pid
+
+# 大文件（超过GitHub限制）
+*.bundle
+*.tar.gz
+*.deb
+google-chrome-stable*.deb
+drass-backup-*
+.github_token
