@@ -217,6 +217,7 @@ local_model_qwen3/
 *.DS_Store
 .DS_Store
 
+<<<<<<< HEAD
 # 项目特定忽略文件
 .pids/
 logs/*.pid
@@ -229,3 +230,9 @@ production/data/
 *.json
 *.log
 *.pid
+=======
+# Production data (permission issues)
+production/data/grafana/
+production/data/grafana.db
+production/data/prometheus/
+>>>>>>> archive
